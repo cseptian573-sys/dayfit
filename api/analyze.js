@@ -10,8 +10,16 @@ export default async function handler(req, res) {
     const { base64Data, mimeType, mode } = req.body || {};
     if (!base64Data) return res.status(400).json({ error: 'Data foto tidak ditemukan.' });
 
+    const isBarcodeMode = mode === 'barcode_read';
     const isLabel = mode === 'nutrition_label';
-    const prompt = isLabel
+
+    const prompt = isBarcodeMode
+      ? [
+          'Baca angka BARCODE (EAN-13, EAN-8, atau UPC) yang tercetak pada kemasan di foto ini secara presisi.',
+          'Jawab HANYA JSON valid: {"found":true,"barcode":"8998009010125","product_hint":"Nama produk jika terlihat"}',
+          'Jika tidak ada barcode terbaca, jawab {"found":false,"barcode":""}.'
+        ].join('\n')
+      : isLabel
       ? [
           'Kamu adalah pembaca tabel Informasi Nilai Gizi (Nutrition Facts) kemasan makanan/minuman Indonesia yang presisi.',
           'Baca angka RESMI per takaran saji langsung dari label kemasan di foto (kalori, protein, karbohidrat, lemak, gula, serat, natrium).',
@@ -25,7 +33,7 @@ export default async function handler(req, res) {
           '3. Gunakan acuan nilai gizi realistis TKPI / USDA. Pastikan perhitungan kalori konsisten dengan makro (4*protein + 4*carbs + 9*fat).',
           '4. Sertakan juga data kesehatan tambahan: total gula (gram), serat (gram), natrium (mg), dan 1 kalimat health_tip yang informatif dan netral.',
           'Jawab HANYA JSON valid:',
-          '{"is_food":true,"name":"Nama spesifik makanan/minuman","unit":"porsi / gelas","confidence_pct":93,"sugar":8.5,"fiber":4.2,"sodium":420,"health_tip":"Ringkasan singkat profil gizi (mis. sumber protein baik, perhatikan porsi saus/gula).","items":[{"name":"Komponen","portion":"2 potong / 250 ml","grams":80,"kcal":155,"protein":8.5,"carbs":6.0,"fat":10.5}],"note":"Catatan singkat estimasi"}',
+          '{"is_food":true,"name":"Nama spesifik makanan/minuman","unit":"porsi / gelas","confidence_pct":93,"sugar":8.5,"fiber":4.2,"sodium":420,"health_tip":"Ringkasan singkat profil gizi.","items":[{"name":"Komponen","portion":"2 potong / 250 ml","grams":80,"kcal":155,"protein":8.5,"carbs":6.0,"fat":10.5}],"note":"Catatan singkat estimasi"}',
           'Jika foto bukan makanan/minuman, set is_food: false dan jelaskan singkat di note.'
         ].join('\n');
 
@@ -54,6 +62,12 @@ export default async function handler(req, res) {
 
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const parsed = JSON.parse(rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim());
+
+    if (isBarcodeMode) {
+      const digits = String(parsed.barcode || '').replace(/\D/g, '');
+      return res.status(200).json({ found: Boolean(parsed.found && digits.length >= 6), barcode: digits, productHint: String(parsed.product_hint || '') });
+    }
+
     if (parsed.is_food === false) return res.status(422).json({ error: parsed.note || 'Foto tidak terdeteksi sebagai makanan atau minuman.' });
 
     const rawItems = Array.isArray(parsed.items) && parsed.items.length ? parsed.items : [{
@@ -80,7 +94,7 @@ export default async function handler(req, res) {
       sugar: Math.max(0, Number((Number(parsed.sugar) || 0).toFixed(1))),
       fiber: Math.max(0, Number((Number(parsed.fiber) || 0).toFixed(1))),
       sodium: Math.max(0, Math.round(Number(parsed.sodium) || 0)),
-      healthTip: String(parsed.health_tip || 'Data gizi dihitung per komponen terlihat. Sesuaikan porsi jika perlu.').trim(),
+      healthTip: String(parsed.health_tip || 'Data gizi dihitung per komponen terlihat.').trim(),
       items,
       note: `${String(parsed.note || 'Perkiraan visual foto.').trim()} (${usedModel})`
     });
