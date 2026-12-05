@@ -16,6 +16,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -569,11 +570,11 @@
       });
     }
 
-    async function analyzeFoodPhotoWithGemini(base64Data, mimeType) {
+    async function analyzeFoodPhotoWithGemini(base64Data, mimeType, mode = 'food') {
       const res = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ base64Data, mimeType })
+        body: JSON.stringify({ base64Data, mimeType, mode })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -1877,6 +1878,10 @@
       let aiError = '';
       let aiResult = null;
       let barcodeLoading = false;
+      let scannerActive = false;
+      let html5QrInstance = null;
+      let missingBarcodeCode = '';
+      let activePhotoMode = 'food';
 
       function renderSheet(panel) {
         const allFoods = getAllFoods();
@@ -2144,26 +2149,40 @@
                 ` : ''}
               </div>
 
-              <!-- Alur 2: Barcode Produk Kemasan (Database Lokal + Open Food Facts) -->
+              <!-- Alur 2: Scan Kamera Barcode Global (Lokal + Open Food Facts + AI Label Gizi) -->
               <div class="p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
                     <i data-lucide="barcode" class="w-4 h-4 text-brand-600"></i>
-                    <h4 class="text-xs font-bold text-slate-800">Barcode Produk Kemasan</h4>
+                    <h4 class="text-xs font-bold text-slate-800">Scan Barcode Global</h4>
                   </div>
-                  <span class="text-[10px] text-slate-500">Lokal + OpenFoodFacts</span>
+                  <span class="text-[10px] text-slate-500">OpenFoodFacts + AI</span>
                 </div>
+                <button id="flToggleCamScan" type="button" class="w-full py-2.5 px-3 rounded-xl ${scannerActive ? 'bg-rose-600 text-white' : 'bg-brand-600 text-white'} text-xs font-semibold flex items-center justify-center gap-1.5">
+                  <i data-lucide="${scannerActive ? 'camera-off' : 'scan-barcode'}" class="w-4 h-4"></i>
+                  <span>${scannerActive ? 'Tutup Kamera Barcode' : 'Buka Kamera Scan Barcode'}</span>
+                </button>
+                <div id="qrReaderBox" class="${scannerActive ? '' : 'hidden'} rounded-xl overflow-hidden border border-slate-200 bg-black"></div>
                 <div class="flex gap-2">
-                  <input id="flBarcodeInput" type="text" placeholder="Ketik angka barcode kemasan..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-                  <button id="flFindBarcode" type="button" class="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold">${barcodeLoading ? 'Mencari...' : 'Cari'}</button>
+                  <input id="flBarcodeInput" type="text" value="${escapeHtml(missingBarcodeCode)}" placeholder="Atau ketik angka barcode..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+                  <button id="flFindBarcode" type="button" class="px-3 py-2 rounded-xl bg-slate-800 text-white text-xs font-semibold">${barcodeLoading ? 'Mencari...' : 'Cari'}</button>
                 </div>
+                ${missingBarcodeCode ? `
+                  <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                    <p class="text-[11px] text-amber-900">Barcode <strong>${escapeHtml(missingBarcodeCode)}</strong> belum terdaftar di database global. Foto tabel <strong>Informasi Nilai Gizi</strong> di kemasan agar AI membacanya & otomatis menyimpannya ke barcode ini:</p>
+                    <label class="block w-full py-2 px-3 rounded-lg bg-brand-600 text-white text-center text-xs font-semibold cursor-pointer">
+                      Foto Tabel Nilai Gizi Kemasan
+                      <input id="flLabelPhotoInput" type="file" accept="image/*" capture="environment" class="hidden" />
+                    </label>
+                  </div>
+                ` : ''}
                 <div class="flex flex-wrap gap-1.5">
                   <span class="text-[10px] text-slate-500 w-full">Contoh cepat produk kemasan:</span>
                   ${FOOD_DB.filter(f => f.barcode).slice(0, 4).map(f => `
                     <button data-demo-barcode="${f.barcode}" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 text-[11px] text-slate-700">${escapeHtml(f.brand)}</button>
                   `).join('')}
                 </div>
-                <button id="flFallbackManual" type="button" class="w-full py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-medium">Produk tidak ditemukan? Input manual</button>
+                <button id="flFallbackManual" type="button" class="w-full py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-medium">Input manual tanpa scan</button>
               </div>
             </div>
           `;
@@ -2299,7 +2318,7 @@
           aiResult = null;
           renderSheet(panel);
           try {
-            const res = await analyzeFoodPhotoWithGemini(photoBase64, photoMime);
+            const res = await analyzeFoodPhotoWithGemini(photoBase64, photoMime, activePhotoMode);
             aiResult = res;
             aiStatus = 'done';
             renderSheet(panel);
@@ -2347,7 +2366,7 @@
               id: uid('ai'), name, brand: 'Deteksi Foto AI', unit, grams,
               kcal: Math.round(kcal / qty), protein: Number((protein / qty).toFixed(1)),
               carbs: Number((carbs / qty).toFixed(1)), fat: Number((fat / qty).toFixed(1)),
-              verified: false, barcode: ''
+              verified: false, barcode: missingBarcodeCode || ''
             };
             state.customFoods.unshift(newFood);
             addFoodEntry({ mealType: selectedMeal, foodId: newFood.id, name, qty, unit, kcal, protein, carbs, fat, source: 'Foto AI (Perkiraan)' });
@@ -2355,30 +2374,105 @@
           });
         }
 
-        const findBarcodeBtn = panel.querySelector('#flFindBarcode');
-        if (findBarcodeBtn) {
-          findBarcodeBtn.addEventListener('click', async () => {
-            const code = (panel.querySelector('#flBarcodeInput').value || '').trim();
-            if (!code) { showToast('Masukkan kode barcode terlebih dahulu.'); return; }
-            const foundLocal = allFoods.find(f => f.barcode === code);
-            if (foundLocal) { selectedFood = foundLocal; qtyVal = 1; renderSheet(panel); return; }
-            barcodeLoading = true;
+        async function stopCameraScanner() {
+          if (html5QrInstance) {
+            try { await html5QrInstance.stop(); } catch (e) {}
+            try { html5QrInstance.clear(); } catch (e) {}
+            html5QrInstance = null;
+          }
+          scannerActive = false;
+        }
+
+        async function searchBarcodeCode(code) {
+          const cleanCode = String(code || '').trim();
+          if (!cleanCode) { showToast('Masukkan kode barcode terlebih dahulu.'); return; }
+          await stopCameraScanner();
+          const foundLocal = getAllFoods().find(f => f.barcode === cleanCode);
+          if (foundLocal) {
+            missingBarcodeCode = '';
+            selectedFood = foundLocal;
+            qtyVal = 1;
+            renderSheet(panel);
+            return;
+          }
+          barcodeLoading = true;
+          renderSheet(panel);
+          try {
+            const foundOff = await lookupBarcodeOpenFoodFacts(cleanCode);
+            barcodeLoading = false;
+            if (foundOff) {
+              missingBarcodeCode = '';
+              selectedFood = foundOff;
+              qtyVal = 1;
+              renderSheet(panel);
+            } else {
+              missingBarcodeCode = cleanCode;
+              renderSheet(panel);
+              showToast('Barcode belum ada di database global. Foto label gizinya agar tersimpan otomatis!');
+            }
+          } catch (e) {
+            barcodeLoading = false;
+            missingBarcodeCode = cleanCode;
+            renderSheet(panel);
+            showToast('Gagal cek database global. Kamu bisa foto label gizinya langsung.');
+          }
+        }
+
+        const toggleCamBtn = panel.querySelector('#flToggleCamScan');
+        if (toggleCamBtn) {
+          toggleCamBtn.addEventListener('click', async () => {
+            if (scannerActive) {
+              await stopCameraScanner();
+              renderSheet(panel);
+              return;
+            }
+            if (!window.Html5Qrcode) {
+              showToast('Library kamera barcode belum termuat. Ketik angka barcode manual.');
+              return;
+            }
+            scannerActive = true;
             renderSheet(panel);
             try {
-              const foundOff = await lookupBarcodeOpenFoodFacts(code);
-              barcodeLoading = false;
-              if (foundOff) {
-                selectedFood = foundOff;
-                qtyVal = 1;
-                renderSheet(panel);
-              } else {
-                renderSheet(panel);
-                showToast('Barcode tidak ditemukan di database lokal maupun Open Food Facts. Coba input manual.');
-              }
-            } catch (e) {
-              barcodeLoading = false;
+              html5QrInstance = new Html5Qrcode('qrReaderBox');
+              await html5QrInstance.start(
+                { facingMode: 'environment' },
+                { fps: 10, qrbox: { width: 240, height: 110 } },
+                async (decodedText) => {
+                  if (navigator.vibrate) navigator.vibrate(60);
+                  await searchBarcodeCode(decodedText);
+                },
+                () => {}
+              );
+            } catch (err) {
+              await stopCameraScanner();
               renderSheet(panel);
-              showToast('Gagal memeriksa database barcode online. Coba input manual.');
+              showToast('Izin kamera ditolak atau tidak tersedia. Ketik angka barcode manual.');
+            }
+          });
+        }
+
+        const findBarcodeBtn = panel.querySelector('#flFindBarcode');
+        if (findBarcodeBtn) {
+          findBarcodeBtn.addEventListener('click', () => {
+            const code = (panel.querySelector('#flBarcodeInput').value || '').trim();
+            searchBarcodeCode(code);
+          });
+        }
+
+        const labelPhotoInp = panel.querySelector('#flLabelPhotoInput');
+        if (labelPhotoInp) {
+          labelPhotoInp.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            try {
+              const comp = await compressImageToJpegBase64(file);
+              photoPreview = comp.dataUrl;
+              photoBase64 = comp.base64;
+              photoMime = comp.mimeType;
+              activePhotoMode = 'nutrition_label';
+              await runPhotoAnalysis();
+            } catch (err) {
+              showToast('Gagal membaca foto label gizi.');
             }
           });
         }
@@ -2400,6 +2494,7 @@
               photoPreview = comp.dataUrl;
               photoBase64 = comp.base64;
               photoMime = comp.mimeType;
+              activePhotoMode = 'food';
               aiResult = null;
               aiError = '';
               await runPhotoAnalysis();
