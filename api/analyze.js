@@ -17,27 +17,37 @@ export default async function handler(req, res) {
     }
 
     const prompt = [
-      'Kamu adalah ahli gizi Indonesia. Analisis foto makanan/minuman ini secara akurat.',
-      'Identifikasi nama hidangan spesifik (termasuk kuliner Indonesia seperti batagor, siomay, nasi padang, gado-gado, soto, dll), perkiraan komponen yang terlihat, ukuran porsi realistis, dan kandungan gizinya.',
+      'Kamu adalah ahli gizi Indonesia yang teliti. Analisis foto makanan/minuman ini langkah demi langkah secara realistis.',
+      'Panduan estimasi:',
+      '1. Gunakan patokan skala visual di foto (ukuran piring, mangkuk, sendok, gelas, atau potongan) untuk menaksir berat gram setiap komponen.',
+      '2. Pecah semua komponen yang terlihat ke dalam array "items" (lauk utama, karbohidrat, sayur, saus/bumbu kacang/dressing, kecap, gorengan, atau minyak terlihat).',
+      '3. Perhitungkan metode masak (goreng, tumis berminyak, bersantan, bakar, kukus, rebus) saat menghitung kalori dan lemak per komponen.',
+      '4. Gunakan acuan nilai gizi realistis masakan Indonesia (TKPI / USDA) dan jangan meremehkan kalori saus/bumbu kacang/minyak.',
       'Jawab HANYA dalam format JSON valid dengan skema berikut:',
       '{',
       '  "is_food": true,',
-      '  "name": "Nama makanan spesifik dalam Bahasa Indonesia",',
-      '  "components": "Ringkasan komponen terlihat (mis. 3 potong tahu & siomay goreng, bumbu kacang, kecap)",',
+      '  "name": "Nama hidangan utama yang spesifik dalam Bahasa Indonesia",',
       '  "unit": "porsi / piring / mangkuk / potong / gelas",',
-      '  "grams": 220,',
-      '  "kcal": 445,',
-      '  "protein": 18.5,',
-      '  "carbs": 42.0,',
-      '  "fat": 22.5,',
+      '  "items": [',
+      '    {',
+      '      "name": "Nama komponen (mis. Tahu goreng / Bumbu kacang / Dada ayam panggang)",',
+      '      "portion": "Takaran lokal (mis. 2 potong, 3 sdm, 1 kepal)",',
+      '      "grams": 80,',
+      '      "kcal": 155,',
+      '      "protein": 8.5,',
+      '      "carbs": 6.0,',
+      '      "fat": 10.5',
+      '    }',
+      '  ],',
       '  "confidence": "tinggi / sedang / rendah",',
-      '  "note": "Catatan singkat tentang perkiraan porsi atau minyak/saus"',
+      '  "note": "Catatan singkat faktor ketidakpastian (mis. takaran minyak goreng atau kekentalan saus)"',
       '}',
-      'Jika gambar bukan makanan/minuman, set is_food: false dan jelaskan singkat di note.'
+      'Jika gambar bukan makanan/minuman, set "is_food": false dan jelaskan singkat di "note".'
     ].join('\n');
 
-    const candidateModels = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite'];
+    const candidateModels = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
     let data = null;
+    let usedModel = '';
     let lastErr = '';
 
     for (const modelName of candidateModels) {
@@ -54,13 +64,14 @@ export default async function handler(req, res) {
           }],
           generationConfig: {
             responseMimeType: 'application/json',
-            temperature: 0.2
+            temperature: 0.15
           }
         })
       });
 
       if (apiRes.ok) {
         data = await apiRes.json();
+        usedModel = modelName;
         break;
       }
 
@@ -91,19 +102,34 @@ export default async function handler(req, res) {
       return res.status(422).json({ error: parsed.note || 'Objek pada foto tidak terdeteksi sebagai makanan atau minuman.' });
     }
 
+    const items = Array.isArray(parsed.items) ? parsed.items : [];
+    let totalGrams = 0;
+    let totalKcal = 0;
+    let totalProtein = 0;
+    let totalCarbs = 0;
+    let totalFat = 0;
+
+    const componentParts = items.map((it) => {
+      const g = Math.max(0, Math.round(Number(it.grams) || 0));
+      const k = Math.max(0, Math.round(Number(it.kcal) || 0));
+      const p = Math.max(0, Number(it.protein) || 0);
+      const c = Math.max(0, Number(it.carbs) || 0);
+      const f = Math.max(0, Number(it.fat) || 0);
+      totalGrams += g;
+      totalKcal += k;
+      totalProtein += p;
+      totalCarbs += c;
+      totalFat += f;
+      const portionStr = it.portion ? ` ${it.portion}` : '';
+      return `${String(it.name || 'Komponen').trim()}${portionStr} (~${g}g, ${k} kkal)`;
+    });
+
+    const grams = totalGrams > 0 ? totalGrams : Math.max(10, Math.round(Number(parsed.grams) || 150));
+    const kcal = totalKcal > 0 ? totalKcal : Math.max(0, Math.round(Number(parsed.kcal) || 0));
+    const protein = Number((totalKcal > 0 ? totalProtein : (Number(parsed.protein) || 0)).toFixed(1));
+    const carbs = Number((totalKcal > 0 ? totalCarbs : (Number(parsed.carbs) || 0)).toFixed(1));
+    const fat = Number((totalKcal > 0 ? totalFat : (Number(parsed.fat) || 0)).toFixed(1));
+
     return res.status(200).json({
       name: String(parsed.name || 'Makanan Terdeteksi').trim(),
-      components: String(parsed.components || '').trim(),
-      unit: String(parsed.unit || 'porsi').trim(),
-      grams: Math.max(10, Math.round(Number(parsed.grams) || 150)),
-      kcal: Math.max(0, Math.round(Number(parsed.kcal) || 0)),
-      protein: Math.max(0, Number((Number(parsed.protein) || 0).toFixed(1))),
-      carbs: Math.max(0, Number((Number(parsed.carbs) || 0).toFixed(1))),
-      fat: Math.max(0, Number((Number(parsed.fat) || 0).toFixed(1))),
-      confidence: String(parsed.confidence || 'sedang').toLowerCase(),
-      note: String(parsed.note || 'Perkiraan berdasarkan visual foto.').trim()
-    });
-  } catch (err) {
-    return res.status(500).json({ error: err?.message || 'Terjadi kesalahan saat menganalisis foto.' });
-  }
-}
+      components: componentParts.length > 0 ? componentParts.join(' · ') : String(parsed.components ||
