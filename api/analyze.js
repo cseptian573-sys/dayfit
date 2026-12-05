@@ -132,4 +132,17 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       name: String(parsed.name || 'Makanan Terdeteksi').trim(),
-      components: componentParts.length > 0 ? componentParts.join(' · ') : String(parsed.components ||
+      components: componentParts.length > 0 ? componentParts.join(' · ') : String(parsed.components || '').trim(),
+      unit: String(parsed.unit || 'porsi').trim(),
+      grams,
+      kcal,
+      protein,
+      carbs,
+      fat,
+      confidence: String(parsed.confidence || 'sedang').toLowerCase(),
+      note: `${String(parsed.note || 'Perkiraan berdasarkan visual foto.').trim()} (Model: ${usedModel})`
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err?.message || 'Terjadi kesalahan saat menganalisis foto.' });
+  }
+}
