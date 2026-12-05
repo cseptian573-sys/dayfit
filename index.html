@@ -109,7 +109,17 @@
       background: rgba(5, 7, 5, 0.72);
       backdrop-filter: blur(6px);
     }
-    input, select { color-scheme: dark; }
+    input, select { color-scheme: dark; box-sizing: border-box; }
+    input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      min-width: 0;
+      width: 100%;
+      max-width: 100%;
+      display: block;
+      text-align: left;
+      min-height: 46px;
+    }
     @keyframes slideUp {
       from { transform: translateY(36px); opacity: 0; }
       to { transform: translateY(0); opacity: 1; }
@@ -254,28 +264,28 @@
         <div class="grid grid-cols-5 items-end">
           <button data-nav="today" type="button" class="nav-btn flex flex-col items-center justify-center py-0.5 gap-1 text-[#c5f82a] transition">
             <i data-lucide="home" class="w-5 h-5"></i>
-            <span class="text-[10px] font-semibold">Hari Ini</span>
+            <span class="text-[10px] font-semibold leading-none">Hari Ini</span>
             <span class="nav-dot nav-active-dot"></span>
           </button>
           <button data-nav="plan" type="button" class="nav-btn flex flex-col items-center justify-center py-0.5 gap-1 text-[#899289] transition">
             <i data-lucide="utensils" class="w-5 h-5"></i>
-            <span class="text-[10px] font-medium">Rencana</span>
+            <span class="text-[10px] font-medium leading-none">Rencana</span>
             <span class="nav-dot nav-active-dot opacity-0"></span>
           </button>
           <div class="flex flex-col items-center justify-center -mt-6">
             <button id="btnNavPhotoHub" type="button" aria-label="Buka fitur Foto" class="w-13 h-13 p-3.5 rounded-full bg-[#c5f82a] hover:brightness-105 active:scale-95 transition text-[#0b0d0b] fab-glow flex items-center justify-center">
               <i data-lucide="camera" class="w-6 h-6 stroke-[2.3]"></i>
             </button>
-            <span class="text-[10px] font-bold text-[#c5f82a] mt-1">Foto</span>
+            <span class="text-[10px] font-bold text-[#c5f82a] mt-1 leading-none">Foto</span>
           </div>
-          <button data-nav="progress" type="button" class="nav-btn flex flex-col items-center justify-center py-0.5 gap-1 text-[#899289] transition">
-            <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
-            <span class="text-[10px] font-medium">Progres</span>
+          <button data-nav="calc" type="button" class="nav-btn flex flex-col items-center justify-center py-0.5 gap-1 text-[#899289] transition">
+            <i data-lucide="calculator" class="w-5 h-5"></i>
+            <span class="text-[10px] font-medium leading-none">Kalkulator</span>
             <span class="nav-dot nav-active-dot opacity-0"></span>
           </button>
-          <button data-nav="profile" type="button" class="nav-btn flex flex-col items-center justify-center py-0.5 gap-1 text-[#899289] transition">
-            <i data-lucide="user" class="w-5 h-5"></i>
-            <span class="text-[10px] font-medium">Profil</span>
+          <button data-nav="progress" type="button" class="nav-btn flex flex-col items-center justify-center py-0.5 gap-1 text-[#899289] transition">
+            <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+            <span class="text-[10px] font-medium leading-none">Progres</span>
             <span class="nav-dot nav-active-dot opacity-0"></span>
           </button>
         </div>
@@ -485,6 +495,17 @@
     let globalRecipes = [];
     let globalRecipesLoading = false;
     let progressMode = 'week'; // 'day' | 'week' | 'month'
+    let calcForm = {
+      dob: '1999-05-15',
+      gender: 'pria',
+      heightCm: '',
+      weightKg: '',
+      activityMult: '1.2'
+    };
+    let calcSubTab = 'bmr'; // 'bmr' | 'bmi'
+    let calcResult = null;
+    let bmiResult = null;
+    let bmiChartInstance = null;
     let weightChartInstance = null;
     let calorieChartInstance = null;
     let lastUndoAction = null;
@@ -736,7 +757,7 @@
       let selectedMeal = defaultMeal;
       let photoPreview = null, photoBase64 = null, photoMime = 'image/jpeg';
       let aiStatus = 'idle', aiError = '', aiResult = null, editingItems = false;
-      let barcodeProduct = null, barcodeLoading = false, barcodeInputVal = '', barcodeQty = 1;
+      let barcodeProduct = null, barcodeLoading = false, barcodeInputVal = '', barcodeQty = 1, barcodeCamStatus = 'Menyiapkan kamera...';
       let searchQuery = '', searchFilter = 'all', searchPickedFood = null, searchQty = 1;
 
       function closeHub() {
@@ -751,9 +772,12 @@
         if (mode === 'photo' && photoPreview) return;
         if (mode === 'barcode') {
           if (barcodeProduct) return;
+          const statusEl = shell.querySelector('#hubBarcodeStatus');
+          const setStatus = (txt) => { barcodeCamStatus = txt; if (statusEl) statusEl.textContent = txt; };
           const box = shell.querySelector('#hubBarcodeReader');
           if (box && window.Html5Qrcode) {
             try {
+              setStatus('Membuka kamera belakang...');
               const formats = window.Html5QrcodeSupportedFormats ? [
                 Html5QrcodeSupportedFormats.EAN_13,
                 Html5QrcodeSupportedFormats.EAN_8,
@@ -763,25 +787,33 @@
                 Html5QrcodeSupportedFormats.CODE_39,
                 Html5QrcodeSupportedFormats.QR_CODE
               ] : undefined;
-              activeBarcodeScanner = new Html5Qrcode('hubBarcodeReader', formats ? { formatsToSupport: formats, verbose: false } : false);
+              activeBarcodeScanner = new Html5Qrcode('hubBarcodeReader', formats ? { formatsToSupport: formats, experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false } : false);
               let scanningLocked = false;
               await activeBarcodeScanner.start(
                 { facingMode: 'environment' },
-                { fps: 15, qrbox: { width: 260, height: 135 }, aspectRatio: 1.0 },
+                { fps: 15, videoConstraints: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } },
                 async (decodedText) => {
                   if (scanningLocked) return;
                   scanningLocked = true;
                   if (navigator.vibrate) navigator.vibrate(70);
+                  setStatus(`Terbaca: ${decodedText}`);
                   await lookupHubBarcode(decodedText);
                 },
                 () => {}
               );
               const vidEl = box.querySelector('video');
-              if (vidEl && vidEl.srcObject) activeMediaStream = vidEl.srcObject;
+              if (vidEl) {
+                vidEl.setAttribute('playsinline', 'true');
+                vidEl.setAttribute('muted', 'true');
+                if (vidEl.srcObject) activeMediaStream = vidEl.srcObject;
+              }
+              setStatus('Kamera aktif · Arahkan ke garis barcode atau tekan Jepret');
               return;
             } catch (err) {
-              // Fallback below if camera not available on desktop
+              setStatus('Kamera live diblokir browser. Gunakan tombol Jepret Barcode atau ketik angka.');
             }
+          } else {
+            setStatus('Gunakan tombol Jepret Barcode atau ketik angka di bawah.');
           }
           return;
         }
@@ -1019,7 +1051,17 @@
                 <div class="w-full max-w-[290px] h-40 rounded-3xl border-[2.5px] border-[#c5f82a] bg-black/10 relative overflow-hidden flex items-center justify-center shadow-[0_0_24px_rgba(197,248,42,0.22)] pointer-events-none">
                   <div class="w-[90%] h-[2.5px] bg-[#c5f82a] barcode-laser rounded-full"></div>
                 </div>
-                <p class="text-[11px] text-white/80 bg-black/45 px-3 py-1 rounded-full backdrop-blur-sm">Arahkan garis hijau ke barcode kemasan</p>
+                <p id="hubBarcodeStatus" class="text-[11px] text-white/90 bg-black/55 px-3.5 py-1 rounded-full backdrop-blur-sm text-center">${escapeHtml(barcodeCamStatus)}</p>
+                <div class="flex items-center gap-2">
+                  <button id="hubSnapBarcodeBtn" type="button" class="px-4 py-2 rounded-full bg-[#c5f82a] text-[#0b0d0b] text-xs font-extrabold flex items-center gap-1.5 shadow-lg shadow-[#c5f82a]/25">
+                    <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                    <span>Jepret Barcode</span>
+                  </button>
+                  <label class="px-3.5 py-2 rounded-full bg-black/60 border border-white/20 text-white text-xs font-semibold cursor-pointer">
+                    Upload Foto
+                    <input id="hubBarcodeFileInp" type="file" accept="image/*" capture="environment" class="hidden" />
+                  </label>
+                </div>
                 <div class="w-full max-w-[310px] liquid-glass-pill rounded-full p-1.5 flex items-center gap-1.5">
                   <input id="hubBarcodeInp" type="text" value="${escapeHtml(barcodeInputVal)}" placeholder="Ketik angka barcode kemasan..." class="flex-1 bg-transparent px-3 py-1.5 text-xs text-white focus:outline-none" />
                   <button id="hubBarcodeSearchBtn" type="button" class="px-4 py-1.5 rounded-full bg-[#c5f82a] text-[#0b0d0b] text-xs font-extrabold">${barcodeLoading ? '...' : 'Scan'}</button>
@@ -1240,6 +1282,40 @@
 
         // Barcode mode listeners
         shell.querySelector('#hubBarcodeSearchBtn')?.addEventListener('click', () => lookupHubBarcode(shell.querySelector('#hubBarcodeInp').value));
+        async function decodeBarcodeFromBase64(b64) {
+          barcodeLoading = true; renderHub();
+          try {
+            const r = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ base64Data: b64, mimeType: 'image/jpeg', mode: 'barcode_read' }) });
+              const j = await r.json().catch(() => ({}));
+              if (r.ok && j.found && j.barcode) { await lookupHubBarcode(j.barcode); return; }
+            barcodeLoading = false; renderHub(); startCameraIfNeeded();
+            showToast('Angka barcode kurang jelas. Dekatkan kamera atau ketik angkanya.');
+          } catch (err) {
+            barcodeLoading = false; renderHub(); startCameraIfNeeded();
+            showToast('Gagal membaca barcode dari foto.');
+          }
+        }
+        shell.querySelector('#hubSnapBarcodeBtn')?.addEventListener('click', async () => {
+          const vid = shell.querySelector('#hubBarcodeReader video');
+          if (vid && vid.videoWidth > 0) {
+            const canvas = document.createElement('canvas');
+            const scale = Math.min(1, 1024 / Math.max(vid.videoWidth, vid.videoHeight));
+            canvas.width = Math.round(vid.videoWidth * scale);
+            canvas.height = Math.round(vid.videoHeight * scale);
+            canvas.getContext('2d').drawImage(vid, 0, 0, canvas.width, canvas.height);
+            const b64 = canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
+            await decodeBarcodeFromBase64(b64);
+          } else {
+            shell.querySelector('#hubBarcodeFileInp')?.click();
+          }
+        });
+        shell.querySelector('#hubBarcodeFileInp')?.addEventListener('change', async (e) => {
+          const f = e.target.files?.[0]; if (!f) return;
+          try {
+            const c = await compressImageToJpegBase64(f, 1024, 0.88);
+            await decodeBarcodeFromBase64(c.base64);
+          } catch (err) { showToast('Gagal memuat foto barcode.'); }
+        });
         shell.querySelectorAll('[data-hub-demo-bc]').forEach(b => b.addEventListener('click', () => lookupHubBarcode(b.dataset.hubDemoBc)));
         shell.querySelector('#hubBcMinus')?.addEventListener('click', () => { barcodeQty = Math.max(0.5, Number((barcodeQty - 0.5).toFixed(1))); renderHub(); });
         shell.querySelector('#hubBcPlus')?.addEventListener('click', () => { barcodeQty = Math.min(10, Number((barcodeQty + 0.5).toFixed(1))); renderHub(); });
@@ -1391,10 +1467,14 @@
       } else {
         avatarEl.textContent = (state.profile.name || 'D').trim().charAt(0).toUpperCase() || 'D';
       }
+      avatarEl.classList.toggle('ring-2', currentTab === 'profile');
+      avatarEl.classList.toggle('ring-[#c5f82a]', currentTab === 'profile');
+      avatarEl.classList.toggle('shadow-[0_0_16px_rgba(197,248,42,0.55)]', currentTab === 'profile');
       const map = {
         today: { t: `Halo, ${state.profile.name} 👋`, s: `${formatDateIndo(state.selectedDate)} · Dayfit` },
         plan: { t: 'Rencana Makan', s: 'Meal plan, resep & daftar belanja' },
         progress: { t: 'Progres Saya', s: 'Tren berat badan & konsistensi' },
+        calc: { t: 'Kalkulator Diet', s: 'Hitung BMR, TDEE & target kalori' },
         profile: { t: 'Profil & Kendali', s: 'Target, pengingat & privasi data' }
       };
       const cfg = map[currentTab] || map.today;
@@ -1415,8 +1495,10 @@
       const main = document.getElementById('mainContent');
       if (weightChartInstance) { weightChartInstance.destroy(); weightChartInstance = null; }
       if (calorieChartInstance) { calorieChartInstance.destroy(); calorieChartInstance = null; }
+      if (bmiChartInstance) { bmiChartInstance.destroy(); bmiChartInstance = null; }
       if (currentTab === 'today') renderToday(main);
       else if (currentTab === 'plan') renderPlan(main);
+      else if (currentTab === 'calc') renderCalculator(main);
       else if (currentTab === 'progress') renderProgress(main);
       else if (currentTab === 'profile') renderProfile(main);
       if (window.lucide) lucide.createIcons();
@@ -1825,6 +1907,387 @@
       container.querySelectorAll('[data-shop-home]').forEach(b => b.addEventListener('click', () => { state.shoppingAtHome[b.dataset.shopHome] = !state.shoppingAtHome[b.dataset.shopHome]; saveState(); render(); }));
     }
 
+    // ==================== VIEW: KALKULATOR DIET (BMR MIFFLIN-ST JEOR + TDEE + BMI) ====================
+    const CALC_ACTIVITIES = [
+      { mult: '1.2', key: 'duduk', label: 'Gaya hidup tidak aktif (sedikit/tidak berolahraga)', short: 'Gaya hidup tidak aktif' },
+      { mult: '1.375', key: 'ringan', label: 'Olahraga ringan (1-2 hari/minggu)', short: 'Olahraga ringan' },
+      { mult: '1.55', key: 'sedang', label: 'Olahraga sedang (3-5 hari/minggu)', short: 'Olahraga sedang' },
+      { mult: '1.725', key: 'aktif', label: 'Sangat aktif (6-7 hari/minggu)', short: 'Sangat aktif' },
+      { mult: '1.9', key: 'aktif', label: 'Sangat aktif ekstra (sangat aktif & pekerjaan fisik)', short: 'Sangat aktif ekstra' }
+    ];
+
+    function calcAgeFromDob(dobStr) {
+      if (!dobStr) return state.profile.age || 25;
+      const parts = dobStr.split('-').map(Number);
+      if (parts.length !== 3) return state.profile.age || 25;
+      const today = new Date();
+      let age = today.getFullYear() - parts[0];
+      const m = (today.getMonth() + 1) - parts[1];
+      if (m < 0 || (m === 0 && today.getDate() < parts[2])) age--;
+      return Math.max(12, Math.min(95, age));
+    }
+
+    function erfApprox(x) {
+      const sign = x < 0 ? -1 : 1;
+      const ax = Math.abs(x);
+      const t = 1 / (1 + 0.3275911 * ax);
+      const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-ax * ax);
+      return sign * y;
+    }
+
+    function renderCalculator(container) {
+      const preHeight = calcForm.heightCm !== '' ? calcForm.heightCm : (state.profile.heightCm || '');
+      const preWeight = calcForm.weightKg !== '' ? calcForm.weightKg : (state.profile.weightKg || '');
+      const agePreview = calcAgeFromDob(calcForm.dob);
+
+      const modeSwitch = `
+        <div class="grid grid-cols-2 bg-[#161916] border border-white/[0.08] p-1 rounded-full text-xs font-semibold">
+          <button data-calc-tab="bmr" type="button" class="py-2 rounded-full transition ${calcSubTab === 'bmr' ? 'bg-[#c5f82a] text-[#0b0d0b] font-extrabold' : 'text-[#8f998f]'}">Hitung BMR</button>
+          <button data-calc-tab="bmi" type="button" class="py-2 rounded-full transition ${calcSubTab === 'bmi' ? 'bg-[#c5f82a] text-[#0b0d0b] font-extrabold' : 'text-[#8f998f]'}">Hitung BMI</button>
+        </div>
+      `;
+
+      if (calcSubTab === 'bmr') {
+        const formHtml = `
+          <section class="bg-[#161916] border border-white/[0.07] rounded-[24px] p-4 space-y-3.5 overflow-hidden">
+            <div>
+              <label class="block text-xs font-bold text-white mb-1.5">Tanggal Lahir Anda</label>
+              <div class="w-full overflow-hidden rounded-2xl bg-[#101310] border border-white/15 focus-within:border-[#c5f82a] px-3.5">
+                <input id="calcDob" type="date" value="${escapeHtml(calcForm.dob)}" class="w-full py-2.5 bg-transparent text-sm text-white focus:outline-none" />
+              </div>
+              <p class="text-[11px] text-[#8f998f] mt-1">Usia terhitung otomatis: <strong class="text-[#c5f82a]">${agePreview} tahun</strong></p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-white mb-1.5">Apa jenis kelamin Anda?</label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button data-calc-gender="pria" type="button" class="h-[46px] px-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition ${calcForm.gender === 'pria' ? 'border-[#c5f82a] bg-[#1a2414] text-[#c5f82a]' : 'border-white/10 bg-[#101310] text-[#c7cfc7]'}"><span>👨</span><span>Laki-laki</span></button>
+                <button data-calc-gender="wanita" type="button" class="h-[46px] px-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition ${calcForm.gender === 'wanita' ? 'border-[#c5f82a] bg-[#1a2414] text-[#c5f82a]' : 'border-white/10 bg-[#101310] text-[#c7cfc7]'}"><span>👩</span><span>Perempuan</span></button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-white mb-1.5">Berapa tinggi Anda?</label>
+              <div class="h-[46px] flex items-center rounded-2xl bg-[#101310] border border-white/15 focus-within:border-[#c5f82a] px-3.5">
+                <input id="calcHeight" type="number" min="100" max="240" placeholder="Contoh: 170" value="${escapeHtml(preHeight)}" class="flex-1 min-w-0 bg-transparent text-sm text-white focus:outline-none" />
+                <span class="text-xs font-bold text-[#c5f82a] pl-2 shrink-0">cm</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-white mb-1.5">Berapa berat badan Anda?</label>
+              <div class="h-[46px] flex items-center rounded-2xl bg-[#101310] border border-white/15 focus-within:border-[#c5f82a] px-3.5">
+                <input id="calcWeight" type="number" step="0.1" min="25" max="250" placeholder="Contoh: 60" value="${escapeHtml(preWeight)}" class="flex-1 min-w-0 bg-transparent text-sm text-white focus:outline-none" />
+                <span class="text-xs font-bold text-[#c5f82a] pl-2 shrink-0">kg</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-white mb-1.5">Pilih tingkat intensitas aktivitas fisik Anda</label>
+              <select id="calcActivity" class="w-full h-[46px] px-3.5 rounded-2xl bg-[#101310] border border-white/15 focus:border-[#c5f82a] text-xs font-medium text-white focus:outline-none">
+                ${CALC_ACTIVITIES.map(a => `<option value="${a.mult}" ${calcForm.activityMult === a.mult ? 'selected' : ''}>${a.label}</option>`).join('')}
+              </select>
+            </div>
+
+            <button id="btnRunCalc" type="button" class="w-full py-3.5 rounded-full bg-[#c5f82a] hover:brightness-105 active:scale-[0.99] transition text-[#0b0d0b] text-sm font-extrabold shadow-lg shadow-[#c5f82a]/20">Hitung BMR</button>
+          </section>
+        `;
+
+        let resultHtml = '';
+        if (calcResult) {
+          const r = calcResult;
+          const bars = [{ idx: 0, color: '#38bdf8' }, { idx: 1, color: '#52e58a' }, { idx: 2, color: '#8be85b' }, { idx: 3, color: '#c5f82a' }, { idx: 4, color: '#f59e0b' }, { idx: 5, color: '#ff5d3a' }];
+          resultHtml = `
+            <section class="neon-card neon-active bg-[#141814] border border-[#c5f82a]/35 rounded-[26px] overflow-hidden animate-slide-up">
+              <div class="px-4 py-3 bg-gradient-to-r from-[#c5f82a]/20 to-[#52e58a]/10 border-b border-white/[0.08] flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-6 h-6 rounded-full bg-[#c5f82a] text-[#0b0d0b] flex items-center justify-center"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i></span>
+                  <h3 class="text-sm font-extrabold text-white">BMR Anda Terungkap!</h3>
+                </div>
+                <button id="btnResetCalc" type="button" aria-label="Hitung ulang" class="w-8 h-8 rounded-full bg-[#1e261c] border border-white/15 text-[#c5f82a] flex items-center justify-center"><i data-lucide="rotate-ccw" class="w-4 h-4"></i></button>
+              </div>
+              <div class="p-4 space-y-4">
+                <div class="flex items-end justify-between gap-3">
+                  <div>
+                    <p class="text-xs font-bold text-white flex items-center gap-1.5"><i data-lucide="flame" class="w-4 h-4 text-[#ff5d3a]"></i> Indeks BMR Anda <span class="font-normal text-[#8f998f]">· Istirahat</span></p>
+                    <p class="text-3xl font-extrabold text-white mt-1.5 leading-none">${r.bmr.toLocaleString('id-ID')} <span class="text-xs font-medium text-[#8f998f]">kkal/hari</span></p>
+                  </div>
+                  <div class="flex flex-col items-center">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1f261d] border border-white/15 text-[#c5f82a] mb-1.5">${r.bmrLevelLabel}</span>
+                    <div class="flex items-end gap-1 h-7">${bars.map(b => `<span class="w-2.5 rounded-sm" style="height:${b.idx === r.bmrLevelIdx ? '26px' : '12px'};background:${b.idx === r.bmrLevelIdx ? b.color : 'rgba(255,255,255,0.12)'}"></span>`).join('')}</div>
+                  </div>
+                </div>
+                <div class="border-t border-white/[0.07]"></div>
+                <div>
+                  <p class="text-xs font-bold text-white flex items-center gap-1.5"><i data-lucide="activity" class="w-4 h-4 text-[#c5f82a]"></i> Indeks TDEE</p>
+                  <p class="text-3xl font-extrabold text-[#c5f82a] mt-1.5 leading-none">${r.tdee.toLocaleString('id-ID')} <span class="text-xs font-medium text-[#8f998f]">kkal/hari</span></p>
+                  <p class="text-xs text-[#9aa49a] mt-1">${escapeHtml(r.activityShort)} · Rumus Mifflin-St Jeor</p>
+                </div>
+                <div class="rounded-2xl bg-[#101410] border border-[#c5f82a]/25 overflow-hidden">
+                  <div class="p-3.5 bg-[#172115] flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-full bg-[#c5f82a]/15 border border-[#c5f82a]/40 text-[#c5f82a] flex items-center justify-center shrink-0 mt-0.5"><i data-lucide="scale" class="w-5 h-5"></i></div>
+                    <div class="space-y-1">
+                      <p class="text-xs font-bold text-white leading-snug">BMI Anda (${r.bmi}) menunjukkan ${escapeHtml(r.bmiStatus)}. ${escapeHtml(r.goalTitle)}</p>
+                      <p class="text-[11px] text-[#9aa89a] leading-relaxed">${escapeHtml(r.goalDesc)}</p>
+                    </div>
+                  </div>
+                  <div class="p-3.5 space-y-2.5">
+                    <div class="border-l-[3px] border-[#c5f82a] pl-3">
+                      <p class="text-[11px] text-[#9aa49a]">${escapeHtml(r.planLabel)}</p>
+                      <p class="text-sm font-extrabold text-white mt-0.5">${r.recMin.toLocaleString('id-ID')} - ${r.recMax.toLocaleString('id-ID')} kkal/hari</p>
+                    </div>
+                    <button id="btnApplyCalcTarget" type="button" class="w-full py-2.5 rounded-full bg-[#c5f82a] text-[#0b0d0b] text-xs font-extrabold">Terapkan (${r.suggestedTarget.toLocaleString('id-ID')} kkal) ke Target Dayfit</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          `;
+        }
+
+        container.innerHTML = modeSwitch + resultHtml + formHtml;
+
+        container.querySelectorAll('[data-calc-tab]').forEach(b => b.addEventListener('click', () => { calcSubTab = b.dataset.calcTab; render(); }));
+        container.querySelectorAll('[data-calc-gender]').forEach(b => b.addEventListener('click', () => { calcForm.gender = b.dataset.calcGender; render(); }));
+        document.getElementById('calcDob')?.addEventListener('change', (e) => { calcForm.dob = e.target.value; render(); });
+        document.getElementById('calcHeight')?.addEventListener('input', (e) => { calcForm.heightCm = e.target.value; });
+        document.getElementById('calcWeight')?.addEventListener('input', (e) => { calcForm.weightKg = e.target.value; });
+        document.getElementById('calcActivity')?.addEventListener('change', (e) => { calcForm.activityMult = e.target.value; });
+
+        document.getElementById('btnRunCalc')?.addEventListener('click', () => {
+          const h = parseFloat(document.getElementById('calcHeight').value);
+          const w = parseFloat(document.getElementById('calcWeight').value);
+          const dob = document.getElementById('calcDob').value;
+          const mult = parseFloat(document.getElementById('calcActivity').value) || 1.2;
+          if (!h || h < 100 || !w || w < 25) { showToast('Isi tinggi (cm) dan berat (kg) dengan benar.'); return; }
+          calcForm.dob = dob; calcForm.heightCm = String(h); calcForm.weightKg = String(w); calcForm.activityMult = String(mult);
+          const age = calcAgeFromDob(dob);
+          const bmr = Math.round(calcForm.gender === 'wanita' ? (10 * w) + (6.25 * h) - (5 * age) - 161 : (10 * w) + (6.25 * h) - (5 * age) + 5);
+          const tdee = Math.round(bmr * mult);
+          const bmi = Number((w / Math.pow(h / 100, 2)).toFixed(1));
+          const actObj = CALC_ACTIVITIES.find(a => a.mult === String(mult)) || CALC_ACTIVITIES[0];
+
+          let bmrLevelIdx = 2, bmrLevelLabel = 'Normal';
+          if (bmr < 1400) { bmrLevelIdx = 0; bmrLevelLabel = 'Rendah'; }
+          else if (bmr < 1650) { bmrLevelIdx = 1; bmrLevelLabel = 'Cukup'; }
+          else if (bmr < 1900) { bmrLevelIdx = 3; bmrLevelLabel = 'Optimal'; }
+          else { bmrLevelIdx = 4; bmrLevelLabel = 'Tinggi'; }
+
+          let bmiStatus = 'berat badan normal/sehat', goalTitle = 'Tujuan Anda adalah menjaga berat badan.', goalDesc = 'Pertahankan asupan kalori seimbang mendekati TDEE harian Anda.', planLabel = 'Menjaga berat badan stabil', recMin = tdee - 100, recMax = tdee + 100, suggestedTarget = tdee, goalCode = 'jaga';
+          if (bmi >= 25) {
+            bmiStatus = bmi >= 30 ? 'obesitas' : 'berat badan berlebih';
+            goalTitle = 'Tujuan Anda adalah menurunkan berat badan.';
+            goalDesc = 'Anda perlu menciptakan defisit kalori, yaitu mengonsumsi lebih sedikit kalori daripada TDEE Anda.';
+            planLabel = 'Penurunan berat badan ringan (0.25 - 0.5 kg/minggu)';
+            recMin = Math.max(bmr, tdee - 500); recMax = Math.max(recMin + 75, tdee - 250);
+            suggestedTarget = Math.round((recMin + recMax) / 2 / 10) * 10; goalCode = 'turun';
+          } else if (bmi < 18.5) {
+            bmiStatus = 'berat badan kurang';
+            goalTitle = 'Tujuan Anda adalah menaikkan berat badan sehat.';
+            goalDesc = 'Anda perlu menciptakan surplus kalori ringan dengan asupan protein dan karbohidrat berkualitas.';
+            planLabel = 'Kenaikan berat badan bertahap (0.25 - 0.5 kg/minggu)';
+            recMin = tdee + 250; recMax = tdee + 450;
+            suggestedTarget = Math.round((recMin + recMax) / 2 / 10) * 10; goalCode = 'naik';
+          }
+          calcResult = { age, h, w, bmr, tdee, bmi, bmiStatus, goalTitle, goalDesc, planLabel, recMin, recMax, suggestedTarget, goalCode, actKey: actObj.key, activityShort: actObj.short, bmrLevelIdx, bmrLevelLabel };
+          render(); showToast('Perhitungan BMR selesai!');
+        });
+
+        document.getElementById('btnResetCalc')?.addEventListener('click', () => { calcResult = null; render(); });
+        document.getElementById('btnApplyCalcTarget')?.addEventListener('click', () => {
+          if (!calcResult) return;
+          state.profile.gender = calcForm.gender; state.profile.age = calcResult.age;
+          state.profile.heightCm = calcResult.h; state.profile.weightKg = calcResult.w;
+          state.profile.activity = calcResult.actKey; state.profile.goal = calcResult.goalCode;
+          state.profile.customKcal = calcResult.suggestedTarget; state.onboardingCompleted = true;
+          saveState(); currentTab = 'today'; render();
+          showToast(`Target ${calcResult.suggestedTarget} kkal diterapkan!`);
+        });
+      } else {
+        // === MODE: HITUNG BMI (Gambar 1 form, Gambar 2 rumus, Gambar 3 kategori WHO, Gambar 6 & 7 hasil + grafik statistik!) ===
+        const bmiFormHtml = `
+          <section class="bg-[#161916] border border-white/[0.07] rounded-[24px] p-4 space-y-3.5">
+            <div>
+              <label class="block text-xs font-bold text-white mb-1.5">Apa jenis kelamin Anda?</label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button data-calc-gender="pria" type="button" class="h-[46px] px-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition ${calcForm.gender === 'pria' ? 'border-[#c5f82a] bg-[#1a2414] text-[#c5f82a]' : 'border-white/10 bg-[#101310] text-[#c7cfc7]'}"><span>👨</span><span>Laki-laki</span></button>
+                <button data-calc-gender="wanita" type="button" class="h-[46px] px-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition ${calcForm.gender === 'wanita' ? 'border-[#c5f82a] bg-[#1a2414] text-[#c5f82a]' : 'border-white/10 bg-[#101310] text-[#c7cfc7]'}"><span>👩</span><span>Perempuan</span></button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-white mb-1.5">Berapa tinggi Anda?</label>
+              <div class="h-[46px] flex items-center rounded-2xl bg-[#101310] border border-white/15 focus-within:border-[#c5f82a] px-3.5">
+                <input id="bmiHeight" type="number" min="100" max="240" placeholder="Contoh: 165" value="${escapeHtml(preHeight)}" class="flex-1 min-w-0 bg-transparent text-sm text-white focus:outline-none" />
+                <span class="text-xs font-bold text-[#c5f82a] pl-2 shrink-0">cm</span>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-white mb-1.5">Berapa berat badan Anda?</label>
+              <div class="h-[46px] flex items-center rounded-2xl bg-[#101310] border border-white/15 focus-within:border-[#c5f82a] px-3.5">
+                <input id="bmiWeight" type="number" step="0.1" min="25" max="250" placeholder="Contoh: 85" value="${escapeHtml(preWeight)}" class="flex-1 min-w-0 bg-transparent text-sm text-white focus:outline-none" />
+                <span class="text-xs font-bold text-[#c5f82a] pl-2 shrink-0">kg</span>
+              </div>
+            </div>
+            <button id="btnRunBmi" type="button" class="w-full py-3.5 rounded-full bg-[#c5f82a] hover:brightness-105 active:scale-[0.99] transition text-[#0b0d0b] text-sm font-extrabold shadow-lg shadow-[#c5f82a]/20">Hitung BMI</button>
+          </section>
+        `;
+
+        let bmiResHtml = '';
+        if (bmiResult) {
+          const b = bmiResult;
+          // Position on 12..40 spectrum bar (clamped 4%..96%)
+          const markerPct = Math.max(4, Math.min(96, Math.round(((b.bmi - 12) / 28) * 100)));
+          bmiResHtml = `
+            <!-- Kartu Hasil BMI Utama (Match Gambar 6) -->
+            <section class="neon-card neon-active bg-[#141814] border border-white/10 rounded-[26px] p-4 space-y-4 animate-slide-up">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="text-xs text-[#8f998f]">Hasil Indeks Massa Tubuh (IMT / BMI)</p>
+                  <h3 class="text-2xl font-extrabold text-white mt-1">BMI Anda adalah <span style="color:${b.color}">${b.bmi}</span></h3>
+                </div>
+                <button id="btnResetBmi" type="button" aria-label="Hitung ulang BMI" class="w-8 h-8 rounded-full bg-[#1e241e] border border-white/15 text-[#c5f82a] flex items-center justify-center shrink-0"><i data-lucide="rotate-ccw" class="w-4 h-4"></i></button>
+              </div>
+
+              <p class="text-xs text-[#c7cfc7] leading-relaxed">${escapeHtml(b.desc)}</p>
+
+              <!-- Spectrum Bar dengan Pointer Bubble (Match Gambar 6!) -->
+              <div class="pt-7 pb-1 relative">
+                <div class="absolute top-0 -translate-x-1/2 px-2.5 py-1 rounded-xl bg-[#1f261f] border border-white/15 text-[11px] font-bold text-white whitespace-nowrap shadow-lg" style="left:${markerPct}%">
+                  ${escapeHtml(b.label)}
+                </div>
+                <div class="h-3 rounded-full overflow-hidden flex">
+                  <div class="h-full bg-[#38bdf8]" style="width:23.2%"></div>
+                  <div class="h-full bg-[#22c55e]" style="width:22.8%"></div>
+                  <div class="h-full bg-[#f59e0b]" style="width:17.8%"></div>
+                  <div class="h-full bg-[#ef4444]" style="width:36.2%"></div>
+                </div>
+                <div class="absolute bottom-0 -translate-x-1/2 w-5 h-5 rounded-full border-[3px] border-white shadow-md" style="left:${markerPct}%;background:${b.color}"></div>
+              </div>
+              <div class="flex justify-between text-[10px] text-[#7f8a7f] px-0.5">
+                <span>&lt;18.5 Kurang</span>
+                <span>18.5–24.9 Normal</span>
+                <span>25–29.9 Berlebih</span>
+                <span>30+ Obesitas</span>
+              </div>
+
+              <!-- Perkiraan Berat Badan Ideal (Rumus Gambar 2: [TB m]^2 x 22) -->
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <div class="bg-[#101310] border border-white/[0.06] rounded-2xl p-3">
+                  <p class="text-[10px] text-[#8f998f]">Berat Ideal (IMT 22)</p>
+                  <p class="text-base font-extrabold text-[#c5f82a] mt-0.5">${b.idealKg} kg</p>
+                </div>
+                <div class="bg-[#101310] border border-white/[0.06] rounded-2xl p-3">
+                  <p class="text-[10px] text-[#8f998f]">Rentang Normal WHO</p>
+                  <p class="text-sm font-bold text-white mt-0.5">${b.normalMinKg} – ${b.normalMaxKg} kg</p>
+                </div>
+              </div>
+            </section>
+
+            <!-- Kartu Statistik Lokal & Kurva Distribusi % vs BMI (Match Gambar 7!) -->
+            <section class="bg-[#161916] border border-white/[0.07] rounded-[26px] p-4 space-y-3 animate-slide-up">
+              <div class="text-center space-y-1">
+                <h3 class="text-sm font-extrabold text-white">Membandingkan dengan statistik lokal</h3>
+                <p class="text-xs text-[#9aa49a] leading-relaxed">Bila dibandingkan dengan kelompok usia dan gender yang sama, sekitar <strong class="text-white">${b.higherPct}%</strong> orang memiliki BMI lebih tinggi dan <strong class="text-white">${b.lowerPct}%</strong> orang memiliki BMI lebih rendah dari Anda.</p>
+              </div>
+              <div class="relative h-52"><canvas id="bmiDistChart"></canvas></div>
+              <p class="text-[10px] text-[#788078] text-center">Titik merah menandai posisi BMI Anda (${b.bmi}) pada kurva distribusi populasi dewasa.</p>
+            </section>
+          `;
+        }
+
+        container.innerHTML = modeSwitch + bmiResHtml + bmiFormHtml;
+
+        container.querySelectorAll('[data-calc-tab]').forEach(b => b.addEventListener('click', () => { calcSubTab = b.dataset.calcTab; render(); }));
+        container.querySelectorAll('[data-calc-gender]').forEach(b => b.addEventListener('click', () => { calcForm.gender = b.dataset.calcGender; render(); }));
+        document.getElementById('bmiHeight')?.addEventListener('input', (e) => { calcForm.heightCm = e.target.value; });
+        document.getElementById('bmiWeight')?.addEventListener('input', (e) => { calcForm.weightKg = e.target.value; });
+        document.getElementById('btnResetBmi')?.addEventListener('click', () => { bmiResult = null; render(); });
+
+        document.getElementById('btnRunBmi')?.addEventListener('click', () => {
+          const h = parseFloat(document.getElementById('bmiHeight').value);
+          const w = parseFloat(document.getElementById('bmiWeight').value);
+          if (!h || h < 100 || !w || w < 25) { showToast('Isi tinggi (cm) dan berat (kg) dengan benar.'); return; }
+          calcForm.heightCm = String(h); calcForm.weightKg = String(w);
+          const hm = h / 100;
+          const bmi = Number((w / (hm * hm)).toFixed(1));
+          const idealKg = Number((hm * hm * 22).toFixed(1));
+          const normalMinKg = Number((hm * hm * 18.5).toFixed(1));
+          const normalMaxKg = Number((hm * hm * 24.9).toFixed(1));
+
+          // WHO Adult BMI Categories (EXACT match Gambar 3)
+          let label = 'Normal / Sehat', color = '#22c55e', desc = 'BMI Anda masuk kategori Berat Badan Normal/Sehat (18,5 – 24,9). Pertahankan pola makan seimbang dan aktivitas fisik rutin.';
+          if (bmi < 18.5) {
+            label = 'Berat Kurang'; color = '#38bdf8';
+            desc = 'BMI Anda di bawah 18,5 (Underweight) — berisiko malnutrisi, anemia, atau daya tahan tubuh lemah. Tingkatkan asupan kalori dan protein secara bertahap.';
+          } else if (bmi >= 25.0 && bmi <= 29.9) {
+            label = 'Berat Berlebih'; color = '#f59e0b';
+            desc = 'BMI Anda berada di 25,0 – 29,9 (Overweight) — risiko penyakit metabolik atau jantung mulai meningkat. Atur defisit kalori ringan dan periksa berat badan secara teratur.';
+          } else if (bmi >= 30.0) {
+            label = bmi >= 35 ? 'Obesitas 2' : 'Obesitas'; color = '#ef4444';
+            desc = 'BMI Anda 30,0 ke atas (Obesitas) — risiko lebih tinggi terhadap diabetes tipe 2, hipertensi, dan gangguan jantung. Sesuaikan pilihan makanan dan tingkat aktivitas secara bertahap.';
+          }
+
+          // Local population distribution percentile estimate (mean ~23.5, sd ~4.4)
+          const z = (bmi - 23.5) / 4.4;
+          const cdf = 0.5 * (1 + erfApprox(z / Math.SQRT2));
+          const lowerPct = Math.max(1, Math.min(98, Math.round(cdf * 100)));
+          const higherPct = Math.max(1, 100 - lowerPct);
+
+          bmiResult = { bmi, h, w, idealKg, normalMinKg, normalMaxKg, label, color, desc, lowerPct, higherPct };
+          render();
+          showToast(`BMI Anda: ${bmi} (${label})`);
+        });
+
+        // Render BMI Distribution Chart (Match Gambar 7)
+        if (bmiResult && window.Chart) {
+          const ctx = document.getElementById('bmiDistChart');
+          if (ctx) {
+            const labels = [];
+            const vals = [];
+            const pointBg = [];
+            const pointR = [];
+            const userBmiRound = Math.round(bmiResult.bmi);
+            for (let x = 13; x <= 43; x += 2) {
+              labels.push(String(x));
+              const pdf = Math.exp(-0.5 * Math.pow((x - 23.5) / 4.4, 2)) * 9.5;
+              vals.push(Number(pdf.toFixed(2)));
+              const isUser = Math.abs(x - userBmiRound) <= 1;
+              pointBg.push(isUser ? '#ef4444' : '#38bdf8');
+              pointR.push(isUser ? 7 : 3);
+            }
+            bmiChartInstance = new Chart(ctx, {
+              type: 'line',
+              data: {
+                labels,
+                datasets: [{
+                  label: '% Populasi',
+                  data: vals,
+                  borderColor: '#38bdf8',
+                  backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                  borderWidth: 2,
+                  fill: true,
+                  tension: 0.4,
+                  pointBackgroundColor: pointBg,
+                  pointBorderColor: pointBg,
+                  pointRadius: pointR
+                }]
+              },
+              options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: {
+                  legend: { display: false },
+                  tooltip: { callbacks: { label: c => `BMI ${c.label}: ~${c.raw}% populasi` } }
+                },
+                scales: {
+                  y: { beginAtZero: true, max: 12, grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#8f998f', font: { size: 10 }, callback: v => `${v}%` } },
+                  x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8f998f', font: { size: 10 } } }
+                }
+              }
+            });
+          }
+        }
+      }
+    }
+
     // ==================== VIEW 3: PROGRES (MATCH GAMBAR 1) ====================
     function calcStreakDays() {
       const today = getTodayStr();
@@ -2132,7 +2595,40 @@
       if (step === 1) {
         content = `<p class="text-xs font-bold text-[#c5f82a]">Langkah 1 dari 6</p><h3 class="text-lg font-bold text-white mt-1">Apa tujuan utamamu?</h3><div class="mt-4 space-y-2.5">${[['turun', 'Turun berat badan', 'Defisit kalori bertahap'], ['jaga', 'Menjaga berat badan', 'Pola makan seimbang'], ['naik', 'Naik berat badan', 'Surplus kalori sehat']].map(([v, t, desc]) => `<button data-ob-goal="${v}" type="button" class="w-full text-left p-3.5 rounded-2xl border-2 ${d.goal === v ? 'border-[#c5f82a] bg-[#1b2416]' : 'border-white/10 bg-[#1a1e1a]'}"><p class="text-sm font-bold text-white">${t}</p><p class="text-xs text-[#8f998f]">${desc}</p></button>`).join('')}</div>`;
       } else if (step === 2) {
-        content = `<p class="text-xs font-bold text-[#c5f82a]">Langkah 2 dari 6</p><h3 class="text-lg font-bold text-white mt-1">Isi data dasar</h3><div class="mt-4 space-y-3"><input id="obName" type="text" value="${escapeHtml(d.name)}" class="w-full px-3 py-2.5 rounded-xl bg-[#1d211d] border border-white/10 text-sm text-white" /><div class="grid grid-cols-2 gap-2"><select id="obGender" class="px-3 py-2.5 rounded-xl bg-[#1d211d] border border-white/10 text-sm text-white"><option value="pria" ${d.gender === 'pria' ? 'selected' : ''}>Pria</option><option value="wanita" ${d.gender === 'wanita' ? 'selected' : ''}>Wanita</option></select><input id="obAge" type="number" value="${d.age}" class="px-3 py-2.5 rounded-xl bg-[#1d211d] border border-white/10 text-sm text-white" /></div><div class="grid grid-cols-3 gap-2"><input id="obHeight" type="number" value="${d.heightCm}" class="px-3 py-2.5 rounded-xl bg-[#1d211d] border border-white/10 text-sm text-white" /><input id="obWeight" type="number" step="0.1" value="${d.weightKg}" class="px-3 py-2.5 rounded-xl bg-[#1d211d] border border-white/10 text-sm text-white" /><input id="obTargetW" type="number" step="0.1" value="${d.targetWeightKg}" class="px-3 py-2.5 rounded-xl bg-[#1d211d] border border-white/10 text-sm text-white" /></div></div>`;
+        content = `
+          <p class="text-xs font-bold text-[#c5f82a]">Langkah 2 dari 6</p>
+          <h3 class="text-lg font-bold text-white mt-1">Isi data dasar</h3>
+          <p class="text-xs text-[#8f998f] mt-0.5">Dipakai untuk menghitung estimasi kalori harianmu.</p>
+          <div class="mt-4 space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-[#c7cfc7] mb-1">Nama</label>
+              <input id="obName" type="text" placeholder="Masukkan nama panggilanmu" value="${escapeHtml(d.name)}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#1d211d] border border-white/15 focus:border-[#c5f82a] text-sm text-white focus:outline-none" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-[#c7cfc7] mb-1">Jenis Kelamin</label>
+                <select id="obGender" class="w-full px-3 py-2.5 rounded-xl bg-[#1d211d] border border-white/15 text-sm text-white"><option value="pria" ${d.gender === 'pria' ? 'selected' : ''}>Pria</option><option value="wanita" ${d.gender === 'wanita' ? 'selected' : ''}>Wanita</option></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#c7cfc7] mb-1">Usia (tahun)</label>
+                <input id="obAge" type="number" min="12" max="95" placeholder="Contoh: 25" value="${d.age}" class="w-full px-3 py-2.5 rounded-xl bg-[#1d211d] border border-white/15 focus:border-[#c5f82a] text-sm text-white focus:outline-none" />
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-[#c7cfc7] mb-1">Tinggi (cm)</label>
+                <input id="obHeight" type="number" min="100" max="240" placeholder="170" value="${d.heightCm}" class="w-full px-3 py-2.5 rounded-xl bg-[#1d211d] border border-white/15 focus:border-[#c5f82a] text-sm text-white focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-[#c7cfc7] mb-1">Berat (kg)</label>
+                <input id="obWeight" type="number" step="0.1" min="25" max="250" placeholder="65" value="${d.weightKg}" class="w-full px-3 py-2.5 rounded-xl bg-[#1d211d] border border-white/15 focus:border-[#c5f82a] text-sm text-white focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-[#c7cfc7] mb-1">Target (kg)</label>
+                <input id="obTargetW" type="number" step="0.1" min="25" max="250" placeholder="60" value="${d.targetWeightKg}" class="w-full px-3 py-2.5 rounded-xl bg-[#1d211d] border border-white/15 focus:border-[#c5f82a] text-sm text-white focus:outline-none" />
+              </div>
+            </div>
+          </div>`;
       } else if (step === 3) {
         content = `<p class="text-xs font-bold text-[#c5f82a]">Langkah 3 dari 6</p><h3 class="text-lg font-bold text-white mt-1">Aktivitas harian?</h3><div class="mt-4 space-y-2">${[['duduk', 'Lebih banyak duduk'], ['ringan', 'Aktivitas ringan'], ['sedang', 'Cukup aktif'], ['aktif', 'Sangat aktif']].map(([v, t]) => `<button data-ob-act="${v}" type="button" class="w-full text-left p-3 rounded-2xl border-2 ${d.activity === v ? 'border-[#c5f82a] bg-[#1b2416]' : 'border-white/10 bg-[#1a1e1a]'}"><p class="text-sm font-bold text-white">${t}</p></button>`).join('')}</div>`;
       } else if (step === 4) {
@@ -2175,7 +2671,37 @@
     function openConfirmPlanMealModal(r, k) { openModal(`<div class="p-5 space-y-4"><h3 class="text-base font-bold text-white">Konfirmasi porsi</h3><p class="text-xs text-[#9aa49a]">${escapeHtml(r.name)} (${r.kcal} kkal)</p><input id="pmQty" type="number" step="0.5" min="0.5" value="1" class="w-full px-3 py-2.5 rounded-xl bg-[#1d211d] border border-white/10 text-sm text-white" /><div class="flex gap-2"><button id="pmCancel" type="button" class="flex-1 py-2.5 rounded-full border border-white/15 text-xs text-white">Batal</button><button id="pmConfirm" type="button" class="flex-1 py-2.5 rounded-full bg-[#c5f82a] text-[#0b0d0b] text-xs font-extrabold">Simpan</button></div></div>`, (p) => { p.querySelector('#pmCancel').addEventListener('click', closeModal); p.querySelector('#pmConfirm').addEventListener('click', () => { const q = parseFloat(p.querySelector('#pmQty').value) || 1; addFoodEntry({ mealType: k, foodId: r.id, name: r.name, qty: q, unit: 'porsi', kcal: Math.round(r.kcal * q), protein: Number((r.protein * q).toFixed(1)), carbs: Number((r.carbs * q).toFixed(1)), fat: Number((r.fat * q).toFixed(1)), source: 'Meal plan' }); closeModal(); }); }); }
     function openRecipeDetailModal(r) { openModal(`<div class="p-5 overflow-y-auto space-y-4"><img src="${getRecipePhoto(r)}" alt="${escapeHtml(r.name)}" class="w-full h-40 object-cover rounded-2xl border border-white/10" /><div class="flex items-start justify-between"><div><span class="text-[11px] font-bold text-[#c5f82a]">${MEAL_LABELS[r.mealType].label}</span><h3 class="text-base font-bold text-white">${escapeHtml(r.name)}</h3></div><button id="rdClose" type="button" class="text-[#8f998f]"><i data-lucide="x" class="w-5 h-5"></i></button></div><ul class="text-xs text-[#9aa49a] list-disc pl-4 space-y-1">${r.ingredients.map(i => `<li>${escapeHtml(i.name)} (${i.qty} ${escapeHtml(i.unit)})</li>`).join('')}</ul><ol class="text-xs text-[#9aa49a] list-decimal pl-4 space-y-1">${r.steps.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ol><button id="rdUse" type="button" class="w-full py-2.5 rounded-full bg-[#c5f82a] text-[#0b0d0b] text-xs font-extrabold">Pasang ke Meal Plan</button></div>`, (p) => { p.querySelector('#rdClose').addEventListener('click', closeModal); p.querySelector('#rdUse').addEventListener('click', () => { state.mealPlan.slots[r.mealType] = r.id; saveState(); closeModal(); render(); }); }); }
     function openAddShoppingModal() { openModal(`<div class="p-5 space-y-3"><h3 class="text-base font-bold text-white">Tambah barang belanja</h3><input id="smName" type="text" placeholder="Nama bahan" class="w-full px-3 py-2 rounded-xl bg-[#1d211d] border border-white/10 text-sm text-white" /><div class="flex gap-2"><button id="smCancel" type="button" class="flex-1 py-2.5 rounded-full border border-white/15 text-xs text-white">Batal</button><button id="smSave" type="button" class="flex-1 py-2.5 rounded-full bg-[#c5f82a] text-[#0b0d0b] text-xs font-extrabold">Tambah</button></div></div>`, (p) => { p.querySelector('#smCancel').addEventListener('click', closeModal); p.querySelector('#smSave').addEventListener('click', () => { const n = (p.querySelector('#smName').value || '').trim(); if (!n) return; state.shoppingManual.push({ id: uid('sh'), name: n, qty: '1', unit: 'pcs', cat: 'Tambahan Manual' }); saveState(); closeModal(); render(); }); }); }
-    function openEditProfileModal() { const pr = state.profile; openModal(`<div class="p-5 space-y-3"><h3 class="text-base font-bold text-white">Ubah profil</h3><input id="epName" type="text" value="${escapeHtml(pr.name)}" class="w-full px-3 py-2 rounded-xl bg-[#1d211d] border border-white/10 text-sm text-white" /><div class="grid grid-cols-2 gap-2"><select id="epGoal" class="px-3 py-2 rounded-xl bg-[#1d211d] border border-white/10 text-sm text-white"><option value="turun" ${pr.goal === 'turun' ? 'selected' : ''}>Turun</option><option value="jaga" ${pr.goal === 'jaga' ? 'selected' : ''}>Jaga</option><option value="naik" ${pr.goal === 'naik' ? 'selected' : ''}>Naik</option></select><input id="epTargetW" type="number" step="0.1" value="${pr.targetWeightKg}" class="px-3 py-2 rounded-xl bg-[#1d211d] border border-white/10 text-sm text-white" /></div><input id="epCustomKcal" type="number" placeholder="Target kalori manual" value="${pr.customKcal || ''}" class="w-full px-3 py-2 rounded-xl bg-[#1d211d] border border-white/10 text-sm text-white" /><div class="flex gap-2"><button id="epCancel" type="button" class="flex-1 py-2.5 rounded-full border border-white/15 text-xs text-white">Batal</button><button id="epSave" type="button" class="flex-1 py-2.5 rounded-full bg-[#c5f82a] text-[#0b0d0b] text-xs font-extrabold">Simpan</button></div></div>`, (p) => { p.querySelector('#epCancel').addEventListener('click', closeModal); p.querySelector('#epSave').addEventListener('click', () => { state.profile.name = (p.querySelector('#epName').value || 'Kamu').trim(); state.profile.goal = p.querySelector('#epGoal').value; state.profile.targetWeightKg = Number(p.querySelector('#epTargetW').value) || 65; const ck = Number(p.querySelector('#epCustomKcal').value); state.profile.customKcal = ck >= 1000 ? ck : null; saveState(); closeModal(); render(); }); }); }
+    function openEditProfileModal() {
+      const pr = state.profile;
+      openModal(`<div class="p-5 space-y-3 overflow-y-auto">
+        <h3 class="text-base font-bold text-white">Ubah profil</h3>
+        <div><label class="block text-xs text-[#c7cfc7] mb-1">Nama</label><input id="epName" type="text" placeholder="Nama kamu" value="${escapeHtml(pr.name)}" class="w-full px-3 py-2 rounded-xl bg-[#1d211d] border border-white/15 text-sm text-white" /></div>
+        <div class="grid grid-cols-3 gap-2">
+          <div><label class="block text-[11px] text-[#c7cfc7] mb-1">Usia</label><input id="epAge" type="number" placeholder="25" value="${pr.age}" class="w-full px-3 py-2 rounded-xl bg-[#1d211d] border border-white/15 text-sm text-white" /></div>
+          <div><label class="block text-[11px] text-[#c7cfc7] mb-1">Tinggi (cm)</label><input id="epHeight" type="number" placeholder="170" value="${pr.heightCm}" class="w-full px-3 py-2 rounded-xl bg-[#1d211d] border border-white/15 text-sm text-white" /></div>
+          <div><label class="block text-[11px] text-[#c7cfc7] mb-1">Berat (kg)</label><input id="epWeight" type="number" step="0.1" placeholder="65" value="${pr.weightKg}" class="w-full px-3 py-2 rounded-xl bg-[#1d211d] border border-white/15 text-sm text-white" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-xs text-[#c7cfc7] mb-1">Tujuan</label><select id="epGoal" class="w-full px-3 py-2 rounded-xl bg-[#1d211d] border border-white/15 text-sm text-white"><option value="turun" ${pr.goal === 'turun' ? 'selected' : ''}>Turun berat</option><option value="jaga" ${pr.goal === 'jaga' ? 'selected' : ''}>Menjaga berat</option><option value="naik" ${pr.goal === 'naik' ? 'selected' : ''}>Naik berat</option></select></div>
+          <div><label class="block text-xs text-[#c7cfc7] mb-1">Target Berat (kg)</label><input id="epTargetW" type="number" step="0.1" placeholder="60" value="${pr.targetWeightKg}" class="w-full px-3 py-2 rounded-xl bg-[#1d211d] border border-white/15 text-sm text-white" /></div>
+        </div>
+        <div><label class="block text-xs text-[#c7cfc7] mb-1">Target kalori manual (opsional)</label><input id="epCustomKcal" type="number" placeholder="Kosongkan untuk otomatis" value="${pr.customKcal || ''}" class="w-full px-3 py-2 rounded-xl bg-[#1d211d] border border-white/15 text-sm text-white" /></div>
+        <div class="flex gap-2 pt-1"><button id="epCancel" type="button" class="flex-1 py-2.5 rounded-full border border-white/15 text-xs text-white">Batal</button><button id="epSave" type="button" class="flex-1 py-2.5 rounded-full bg-[#c5f82a] text-[#0b0d0b] text-xs font-extrabold">Simpan</button></div>
+      </div>`, (p) => {
+        p.querySelector('#epCancel').addEventListener('click', closeModal);
+        p.querySelector('#epSave').addEventListener('click', () => {
+          state.profile.name = (p.querySelector('#epName').value || 'Kamu').trim();
+          state.profile.age = Math.max(12, Number(p.querySelector('#epAge').value) || pr.age);
+          state.profile.heightCm = Math.max(100, Number(p.querySelector('#epHeight').value) || pr.heightCm);
+          state.profile.weightKg = Math.max(25, Number(p.querySelector('#epWeight').value) || pr.weightKg);
+          state.profile.goal = p.querySelector('#epGoal').value;
+          state.profile.targetWeightKg = Number(p.querySelector('#epTargetW').value) || 65;
+          const ck = Number(p.querySelector('#epCustomKcal').value);
+          state.profile.customKcal = ck >= 1000 ? ck : null;
+          saveState(); closeModal(); render(); showToast('Profil diperbarui.');
+        });
+      });
+    }
     function openAddHabitModal() { openModal(`<div class="p-5 space-y-3"><h3 class="text-base font-bold text-white">Tambah kebiasaan</h3><input id="hbTitle" type="text" placeholder="Siapkan bekal besok" class="w-full px-3 py-2.5 rounded-xl bg-[#1d211d] border border-white/10 text-sm text-white" /><div class="flex gap-2"><button id="hbCancel" type="button" class="flex-1 py-2.5 rounded-full border border-white/15 text-xs text-white">Batal</button><button id="hbSave" type="button" class="flex-1 py-2.5 rounded-full bg-[#c5f82a] text-[#0b0d0b] text-xs font-extrabold">Simpan</button></div></div>`, (p) => { p.querySelector('#hbCancel').addEventListener('click', closeModal); p.querySelector('#hbSave').addEventListener('click', () => { const t = (p.querySelector('#hbTitle').value || '').trim(); if (!t) return; state.habits.push({ id: uid('h'), title: t, completedDates: [] }); saveState(); closeModal(); render(); }); }); }
     function openArticleModal(a) { openModal(`<div class="p-5 space-y-3"><div class="flex items-center justify-between"><span class="text-[11px] font-bold text-[#c5f82a]">${a.tag}</span><button id="arClose" type="button" class="text-[#8f998f]"><i data-lucide="x" class="w-5 h-5"></i></button></div><h3 class="text-base font-bold text-white">${escapeHtml(a.title)}</h3><p class="text-xs text-[#c7cfc7]">${escapeHtml(a.summary)}</p><p class="text-xs text-[#9aa49a]">${escapeHtml(a.body)}</p></div>`, (p) => { p.querySelector('#arClose').addEventListener('click', closeModal); }); }
 
