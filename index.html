@@ -1,0 +1,2860 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Dayfit" />
+  <meta name="theme-color" content="#0f6b60" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <title>Dayfit — Aplikasi Diet & Kebiasaan Harian</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef7f5',
+              100: '#d4ece7',
+              200: '#aad8cf',
+              500: '#16877a',
+              600: '#0f6b60',
+              700: '#0c554c',
+              800: '#09403a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: #edf2f0;
+      color: #182321;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .app-shell {
+      max-width: 448px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      background: #f7faf9;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    @media (min-width: 500px) {
+      body { padding: 16px 0; }
+      .app-shell {
+        min-height: calc(100dvh - 32px);
+        border-radius: 28px;
+        box-shadow: 0 20px 50px -20px rgba(15, 50, 45, 0.22);
+        border: 1px solid rgba(15, 107, 96, 0.12);
+        overflow: hidden;
+      }
+    }
+    .bottom-nav-wrap {
+      position: sticky;
+      bottom: 0;
+      width: 100%;
+      z-index: 40;
+      margin-top: auto;
+      padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .sheet-backdrop {
+      background: rgba(15, 31, 29, 0.45);
+      backdrop-filter: blur(3px);
+    }
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up { animation: slideUp 0.22s ease-out forwards; }
+  </style>
+</head>
+<body class="antialiased">
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header id="appHeader" class="sticky top-0 z-30 bg-[#f7faf9]/95 backdrop-blur border-b border-slate-200/70 px-4 pt-3.5 pb-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">D</div>
+        <div>
+          <h1 id="headerTitle" class="text-base font-bold tracking-tight text-slate-900 leading-tight">Dayfit</h1>
+          <p id="headerSubtitle" class="text-[11px] text-slate-500 leading-tight">Ringkasan hari ini</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btnDatePrev" type="button" aria-label="Hari sebelumnya" class="w-8 h-8 rounded-lg hover:bg-slate-200/70 flex items-center justify-center text-slate-600">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <button id="btnDateLabel" type="button" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-1">
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-brand-600"></i>
+          <span id="dateLabelText">Hari Ini</span>
+        </button>
+        <button id="btnDateNext" type="button" aria-label="Hari berikutnya" class="w-8 h-8 rounded-lg hover:bg-slate-200/70 flex items-center justify-center text-slate-600">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main id="mainContent" class="flex-1 overflow-y-auto px-4 pt-4 pb-8 space-y-4"></main>
+
+    <!-- Bottom Navigation (4 menu utama + tombol + Catat mudah dijangkau) -->
+    <nav class="bottom-nav-wrap bg-white/95 backdrop-blur border-t border-slate-200/80 px-2 pt-1.5 pb-2">
+      <div class="grid grid-cols-5 items-end">
+        <button data-nav="today" type="button" class="nav-btn flex flex-col items-center justify-center py-1 gap-0.5 text-brand-600">
+          <i data-lucide="sun" class="w-5 h-5"></i>
+          <span class="text-[11px] font-medium">Hari Ini</span>
+        </button>
+        <button data-nav="plan" type="button" class="nav-btn flex flex-col items-center justify-center py-1 gap-0.5 text-slate-500">
+          <i data-lucide="utensils" class="w-5 h-5"></i>
+          <span class="text-[11px] font-medium">Rencana</span>
+        </button>
+        <div class="flex flex-col items-center justify-center -mt-5">
+          <button id="btnQuickLogFab" type="button" class="w-13 h-13 px-3.5 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 active:scale-95 transition text-white shadow-lg shadow-brand-600/30 flex items-center justify-center gap-1">
+            <i data-lucide="plus" class="w-5 h-5 stroke-[2.5]"></i>
+          </button>
+          <span class="text-[11px] font-semibold text-brand-700 mt-1">Catat</span>
+        </div>
+        <button data-nav="progress" type="button" class="nav-btn flex flex-col items-center justify-center py-1 gap-0.5 text-slate-500">
+          <i data-lucide="trending-up" class="w-5 h-5"></i>
+          <span class="text-[11px] font-medium">Progres</span>
+        </button>
+        <button data-nav="profile" type="button" class="nav-btn flex flex-col items-center justify-center py-1 gap-0.5 text-slate-500">
+          <i data-lucide="user" class="w-5 h-5"></i>
+          <span class="text-[11px] font-medium">Profil</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Toast Container (Konfirmasi singkat + Urungkan) -->
+    <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[416px] z-50 pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- Modal / Bottom Sheet Container -->
+    <div id="modalRoot" class="hidden fixed inset-0 z-50 sheet-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div id="modalPanel" class="w-full max-w-[448px] max-h-[90dvh] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up"></div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    'use strict';
+
+    // ==================== DATABASE MAKANAN LOKAL & KEMASAN ====================
+    const FOOD_DB = [
+      { id: 'f1', name: 'Nasi Putih', brand: 'Masakan Rumahan', unit: 'piring', grams: 150, kcal: 204, protein: 4.2, carbs: 44.5, fat: 0.4, verified: true, barcode: '' },
+      { id: 'f2', name: 'Nasi Merah', brand: 'Masakan Rumahan', unit: 'piring', grams: 150, kcal: 165, protein: 3.8, carbs: 35.0, fat: 1.3, verified: true, barcode: '' },
+      { id: 'f3', name: 'Nasi Uduk', brand: 'Hidangan Indonesia', unit: 'piring', grams: 180, kcal: 315, protein: 5.5, carbs: 50.0, fat: 10.2, verified: true, barcode: '' },
+      { id: 'f4', name: 'Tempe Goreng', brand: 'Masakan Rumahan', unit: 'potong', grams: 50, kcal: 118, protein: 9.2, carbs: 6.4, fat: 6.8, verified: true, barcode: '' },
+      { id: 'f5', name: 'Tempe Kukus / Bacem', brand: 'Masakan Rumahan', unit: 'potong', grams: 50, kcal: 96, protein: 9.5, carbs: 7.2, fat: 3.6, verified: true, barcode: '' },
+      { id: 'f6', name: 'Tahu Putih Kukus', brand: 'Masakan Rumahan', unit: 'potong', grams: 60, kcal: 48, protein: 5.2, carbs: 1.2, fat: 2.6, verified: true, barcode: '' },
+      { id: 'f7', name: 'Tahu Goreng', brand: 'Masakan Rumahan', unit: 'potong', grams: 55, kcal: 92, protein: 5.0, carbs: 2.0, fat: 7.1, verified: true, barcode: '' },
+      { id: 'f8', name: 'Dada Ayam Panggang', brand: 'Masakan Rumahan', unit: 'potong', grams: 100, kcal: 165, protein: 31.0, carbs: 0.0, fat: 3.6, verified: true, barcode: '' },
+      { id: 'f9', name: 'Ayam Bakar Kecap', brand: 'Hidangan Indonesia', unit: 'potong', grams: 120, kcal: 238, protein: 24.5, carbs: 9.5, fat: 11.0, verified: true, barcode: '' },
+      { id: 'f10', name: 'Telur Rebus', brand: 'Masakan Rumahan', unit: 'butir', grams: 50, kcal: 78, protein: 6.3, carbs: 0.6, fat: 5.3, verified: true, barcode: '' },
+      { id: 'f11', name: 'Telur Dadar', brand: 'Masakan Rumahan', unit: 'butir', grams: 60, kcal: 126, protein: 6.8, carbs: 1.1, fat: 10.4, verified: true, barcode: '' },
+      { id: 'f12', name: 'Ikan Kembung Bakar', brand: 'Hidangan Indonesia', unit: 'ekor', grams: 100, kcal: 168, protein: 22.0, carbs: 0.5, fat: 8.4, verified: true, barcode: '' },
+      { id: 'f13', name: 'Soto Ayam (tanpa nasi)', brand: 'Hidangan Indonesia', unit: 'mangkuk', grams: 300, kcal: 245, protein: 18.0, carbs: 16.0, fat: 11.5, verified: true, barcode: '' },
+      { id: 'f14', name: 'Gado-Gado Bumbu Kacang', brand: 'Hidangan Indonesia', unit: 'piring', grams: 280, kcal: 365, protein: 14.5, carbs: 36.0, fat: 18.0, verified: true, barcode: '' },
+      { id: 'f15', name: 'Sayur Asem', brand: 'Masakan Rumahan', unit: 'mangkuk', grams: 200, kcal: 68, protein: 2.8, carbs: 12.5, fat: 1.1, verified: true, barcode: '' },
+      { id: 'f16', name: 'Tumis Kangkung', brand: 'Masakan Rumahan', unit: 'porsi', grams: 100, kcal: 84, protein: 3.0, carbs: 6.2, fat: 5.4, verified: true, barcode: '' },
+      { id: 'f17', name: 'Pecel Sayur + Bumbu Kacang', brand: 'Hidangan Indonesia', unit: 'piring', grams: 220, kcal: 270, protein: 10.2, carbs: 28.0, fat: 13.0, verified: true, barcode: '' },
+      { id: 'f18', name: 'Oatmeal Masak Air', brand: 'Sarapan Praktis', unit: 'mangkuk', grams: 220, kcal: 158, protein: 5.8, carbs: 27.5, fat: 3.1, verified: true, barcode: '' },
+      { id: 'f19', name: 'Pisang Ambon', brand: 'Buah Segar', unit: 'buah', grams: 100, kcal: 99, protein: 1.1, carbs: 25.0, fat: 0.3, verified: true, barcode: '' },
+      { id: 'f20', name: 'Apel Merah / Fuji', brand: 'Buah Segar', unit: 'buah', grams: 150, kcal: 78, protein: 0.4, carbs: 20.6, fat: 0.2, verified: true, barcode: '' },
+      { id: 'f21', name: 'Pepaya Potong', brand: 'Buah Segar', unit: 'mangkuk', grams: 150, kcal: 64, protein: 0.8, carbs: 16.0, fat: 0.2, verified: true, barcode: '' },
+      { id: 'f22', name: 'Kopi Hitam Tanpa Gula', brand: 'Minuman', unit: 'gelas', grams: 240, kcal: 5, protein: 0.3, carbs: 0.0, fat: 0.0, verified: true, barcode: '' },
+      { id: 'f23', name: 'Es Kopi Susu Gula Aren', brand: 'Jajanan / Kafe', unit: 'gelas', grams: 250, kcal: 215, protein: 4.5, carbs: 32.0, fat: 7.5, verified: true, barcode: '' },
+      { id: 'f24', name: 'Sari Roti Tawar Gandum', brand: 'Sari Roti', unit: 'lembar', grams: 35, kcal: 88, protein: 3.4, carbs: 16.2, fat: 1.1, verified: true, barcode: '8992775710018' },
+      { id: 'f25', name: 'Ultra Milk Low Fat Plain 250ml', brand: 'Ultra Jaya', unit: 'kotak', grams: 250, kcal: 110, protein: 8.0, carbs: 12.0, fat: 3.0, verified: true, barcode: '8998009010125' },
+      { id: 'f26', name: 'Cimory Yogurt Squeeze Original', brand: 'Cimory', unit: 'pouch', grams: 120, kcal: 120, protein: 4.0, carbs: 19.0, fat: 3.0, verified: true, barcode: '8997009510214' },
+      { id: 'f27', name: 'Indomie Mi Goreng Original', brand: 'Indofood', unit: 'bungkus', grams: 85, kcal: 380, protein: 8.0, carbs: 54.0, fat: 14.0, verified: true, barcode: '089686010947' },
+      { id: 'f28', name: 'Fitbar Multigrain Chocolate', brand: 'Kalbe', unit: 'batang', grams: 22, kcal: 90, protein: 2.0, carbs: 14.0, fat: 3.0, verified: true, barcode: '8992802510112' },
+      { id: 'f29', name: 'Selai Kacang', brand: 'Produk Kemasan', unit: 'sendok', grams: 16, kcal: 95, protein: 4.0, carbs: 3.5, fat: 8.0, verified: true, barcode: '' },
+      { id: 'f30', name: 'Bakwan Sayur / Bala-bala', brand: 'Jajanan', unit: 'potong', grams: 60, kcal: 138, protein: 2.6, carbs: 15.2, fat: 7.5, verified: true, barcode: '' },
+      { id: 'f31', name: 'Batagor Bumbu Kacang', brand: 'Hidangan Indonesia', unit: 'porsi', grams: 220, kcal: 445, protein: 18.5, carbs: 42.0, fat: 22.5, verified: true, barcode: '' },
+      { id: 'f32', name: 'Siomay Bandung Bumbu Kacang', brand: 'Hidangan Indonesia', unit: 'porsi', grams: 240, kcal: 360, protein: 19.0, carbs: 38.0, fat: 14.5, verified: true, barcode: '' },
+      { id: 'f33', name: 'Bakso Sapi Kuah', brand: 'Hidangan Indonesia', unit: 'mangkuk', grams: 300, kcal: 325, protein: 19.5, carbs: 34.0, fat: 12.0, verified: true, barcode: '' },
+      { id: 'f34', name: 'Mie Ayam', brand: 'Hidangan Indonesia', unit: 'mangkuk', grams: 320, kcal: 421, protein: 16.5, carbs: 56.0, fat: 14.5, verified: true, barcode: '' },
+    ];
+
+    // ==================== RESEP & MEAL PLAN ====================
+    const RECIPES = [
+      {
+        id: 'r1', mealType: 'sarapan', name: 'Oatmeal Pisang & Telur Rebus', prepMin: 10, servings: 1,
+        tags: ['seimbang', 'hemat', 'tanpa-gorengan'], allergens: ['telur'],
+        kcal: 335, protein: 13.2, carbs: 53.1, fat: 8.7,
+        ingredients: [
+          { name: 'Oatmeal instan', qty: 45, unit: 'gram', cat: 'Karbo & Pokok' },
+          { name: 'Pisang ambon', qty: 1, unit: 'buah', cat: 'Sayur & Buah' },
+          { name: 'Telur ayam', qty: 1, unit: 'butir', cat: 'Protein' }
+        ],
+        steps: ['Rebus telur 8 menit hingga matang, kupas.', 'Seduh oatmeal dengan air panas atau susu rendah lemak 3 menit.', 'Iris pisang di atas oatmeal dan sajikan bersama telur rebus.'],
+        alt: 'Bisa ganti pisang dengan apel potong atau pepaya; ganti telur dengan tahu kukus.'
+      },
+      {
+        id: 'r2', mealType: 'sarapan', name: 'Roti Gandum Telur Dadar & Kopi Hitam', prepMin: 8, servings: 1,
+        tags: ['tinggi-protein', 'seimbang'], allergens: ['telur', 'gluten'],
+        kcal: 307, protein: 13.9, carbs: 33.5, fat: 12.6,
+        ingredients: [
+          { name: 'Roti tawar gandum', qty: 2, unit: 'lembar', cat: 'Karbo & Pokok' },
+          { name: 'Telur ayam', qty: 1, unit: 'butir', cat: 'Protein' },
+          { name: 'Kopi bubuk hitam', qty: 1, unit: 'sendok', cat: 'Bumbu & Lainnya' }
+        ],
+        steps: ['Panggang 2 lembar roti gandum sebentar.', 'Masak telur dadar dengan sedikit minyak atau teflon anti lengket.', 'Sajikan bersama secangkir kopi hitam tanpa gula.'],
+        alt: 'Tambahkan irisan tomat atau selada untuk serat ekstra.'
+      },
+      {
+        id: 'r3', mealType: 'siang', name: 'Nasi Merah, Dada Ayam Panggang & Tumis Kangkung', prepMin: 20, servings: 1,
+        tags: ['tinggi-protein', 'seimbang', 'tanpa-gorengan'], allergens: [],
+        kcal: 414, protein: 37.8, carbs: 41.2, fat: 10.3,
+        ingredients: [
+          { name: 'Beras merah', qty: 75, unit: 'gram', cat: 'Karbo & Pokok' },
+          { name: 'Dada ayam fillet', qty: 100, unit: 'gram', cat: 'Protein' },
+          { name: 'Kangkung segar', qty: 100, unit: 'gram', cat: 'Sayur & Buah' },
+          { name: 'Bawang putih & lada', qty: 2, unit: 'siung', cat: 'Bumbu & Lainnya' }
+        ],
+        steps: ['Lumuri dada ayam dengan bawang putih, lada, sedikit garam, lalu panggang di teflon 5 menit tiap sisi.', 'Tumis kangkung dengan bawang putih dan sedikit air hingga layu.', 'Sajikan hangat bersama nasi merah.'],
+        alt: 'Dada ayam bisa diganti ikan kembung bakar atau 2 potong tempe kukus.'
+      },
+      {
+        id: 'r4', mealType: 'siang', name: 'Nasi Putih, Ikan Kembung Bakar & Sayur Asem', prepMin: 25, servings: 1,
+        tags: ['seimbang', 'hemat', 'tanpa-gorengan'], allergens: ['ikan'],
+        kcal: 440, protein: 29.0, carbs: 57.5, fat: 9.9,
+        ingredients: [
+          { name: 'Beras putih', qty: 75, unit: 'gram', cat: 'Karbo & Pokok' },
+          { name: 'Ikan kembung', qty: 1, unit: 'ekor', cat: 'Protein' },
+          { name: 'Paket sayur asem', qty: 1, unit: 'porsi', cat: 'Sayur & Buah' },
+          { name: 'Jeruk nipis & kecap tipis', qty: 1, unit: 'porsi', cat: 'Bumbu & Lainnya' }
+        ],
+        steps: ['Bersihkan ikan kembung, beri jeruk nipis, bakar hingga matang.', 'Rebus sayur asem hingga empuk.', 'Sajikan dengan 1 piring nasi putih.'],
+        alt: 'Ganti ikan kembung dengan ayam bakar kecap jika alergi ikan.'
+      },
+      {
+        id: 'r5', mealType: 'malam', name: 'Soto Ayam Bening & Tahu Kukus', prepMin: 20, servings: 1,
+        tags: ['seimbang', 'tanpa-gorengan', 'hemat'], allergens: ['kedelai'],
+        kcal: 341, protein: 28.4, carbs: 18.4, fat: 16.7,
+        ingredients: [
+          { name: 'Dada ayam suwir', qty: 80, unit: 'gram', cat: 'Protein' },
+          { name: 'Tahu putih', qty: 2, unit: 'potong', cat: 'Protein' },
+          { name: 'Tauge & kol', qty: 80, unit: 'gram', cat: 'Sayur & Buah' },
+          { name: 'Bumbu soto kuning', qty: 1, unit: 'porsi', cat: 'Bumbu & Lainnya' }
+        ],
+        steps: ['Rebus ayam dengan bumbu soto bening hingga harum, suwir dagingnya.', 'Kukus tahu putih 5 menit.', 'Tata tauge, kol, ayam suwir, dan tahu dalam mangkuk lalu siram kuah hangat.'],
+        alt: 'Tambahkan setengah piring nasi jika masih membutuhkan karbohidrat.'
+      },
+      {
+        id: 'r6', mealType: 'malam', name: 'Gado-Gado Porsi Ringan & Telur Rebus', prepMin: 15, servings: 1,
+        tags: ['seimbang', 'hemat', 'tanpa-gorengan'], allergens: ['kacang', 'telur'],
+        kcal: 380, protein: 19.0, carbs: 32.0, fat: 18.5,
+        ingredients: [
+          { name: 'Bayam, tauge & kacang panjang', qty: 180, unit: 'gram', cat: 'Sayur & Buah' },
+          { name: 'Tempe kukus', qty: 1, unit: 'potong', cat: 'Protein' },
+          { name: 'Telur ayam', qty: 1, unit: 'butir', cat: 'Protein' },
+          { name: 'Bumbu kacang (secukupnya)', qty: 2, unit: 'sendok', cat: 'Bumbu & Lainnya' }
+        ],
+        steps: ['Rebus semua sayuran sebentar agar tetap renyah.', 'Susun bersama tempe kukus dan telur rebus belah dua.', 'Siram 2 sendok makan bumbu kacang encer.'],
+        alt: 'Bisa ganti bumbu kacang dengan sambal kecap untuk opsi bebas kacang.'
+      },
+      {
+        id: 'r7', mealType: 'camilan', name: 'Yogurt & Pepaya Potong', prepMin: 5, servings: 1,
+        tags: ['seimbang', 'tanpa-gorengan'], allergens: ['susu'],
+        kcal: 184, protein: 4.8, carbs: 35.0, fat: 3.2,
+        ingredients: [
+          { name: 'Pepaya potong', qty: 150, unit: 'gram', cat: 'Sayur & Buah' },
+          { name: 'Yogurt plain / rendah gula', qty: 1, unit: 'pouch', cat: 'Protein' }
+        ],
+        steps: ['Potong pepaya dingin ukuran sekali suap.', 'Sajikan bersama yogurt dingin.'],
+        alt: 'Ganti yogurt dengan 1 buah apel jika menghindari susu.'
+      },
+      {
+        id: 'r8', mealType: 'camilan', name: 'Apel & Susu Low Fat', prepMin: 3, servings: 1,
+        tags: ['tinggi-protein', 'hemat', 'tanpa-gorengan'], allergens: ['susu'],
+        kcal: 188, protein: 8.4, carbs: 32.6, fat: 3.2,
+        ingredients: [
+          { name: 'Apel segar', qty: 1, unit: 'buah', cat: 'Sayur & Buah' },
+          { name: 'Susu UHT Low Fat 250ml', qty: 1, unit: 'kotak', cat: 'Protein' }
+        ],
+        steps: ['Cuci bersih dan potong apel.', 'Nikmati bersama susu rendah lemak dingin.'],
+        alt: 'Bisa ganti susu dengan 1 butir telur rebus.'
+      }
+    ];
+
+    const ARTICLES = [
+      {
+        id: 'a1', title: 'Cara Cepat Membaca Label Nilai Gizi Kemasan',
+        tag: 'Label Gizi', reviewed: 'Desember 2026', source: 'Kemenkes RI & BPOM (Pedoman Informasi Nilai Gizi)',
+        summary: 'Selalu cek "Takaran Saji" dan "Jumlah Sajian per Kemasan" terlebih dahulu sebelum melihat angka energi total.',
+        body: 'Satu bungkus camilan sering berisi 2 sampai 4 sajian. Jika energi per sajian 120 kkal dan ada 3 sajian, menghabiskan satu bungkus berarti sekitar 360 kkal. Perhatikan juga gula tambahan, natrium, dan protein untuk membantu kenyang lebih lama.'
+      },
+      {
+        id: 'a2', title: 'Panduan Porsi Praktis Tanpa Timbangan',
+        tag: 'Porsi Makan', reviewed: 'Desember 2026', source: 'Pedoman Gizi Seimbang — Isi Piringku',
+        summary: 'Gunakan telapak tangan dan piring makan sehari-hari untuk memperkirakan porsi dengan konsisten.',
+        body: 'Untuk makan utama yang seimbang: setengah piring diisi sayur dan buah, seperempat piring karbohidrat (sekitar 1 kepal nasi), dan seperempat piring lauk berprotein (seukuran telapak tangan). Konsistensi jauh lebih penting daripada akurasi hingga satu gram.'
+      },
+      {
+        id: 'a3', title: 'Kenapa Protein Penting Saat Menurunkan Berat Badan?',
+        tag: 'Nutrisi', reviewed: 'Desember 2026', source: 'Referensi Nutrisi Umum (Harvard T.H. Chan)',
+        summary: 'Protein membantu mempertahankan massa otot dan membuat rasa kenyang bertahan lebih lama.',
+        body: 'Menyertakan sumber protein di setiap waktu makan—seperti telur, tempe, tahu, ikan, atau dada ayam—membantu mengurangi keinginan ngemil berlebihan di sore atau malam hari. Target protein harian bersifat estimasi dan dapat disesuaikan kenyamananmu.'
+      },
+      {
+        id: 'a4', title: 'Membangun Konsistensi Tanpa Merasa Bersalah',
+        tag: 'Kebiasaan', reviewed: 'Desember 2026', source: 'Ringkasan Psikologi Kebiasaan Sehat',
+        summary: 'Satu hari melewati target bukan berarti gagal; lihat tren mingguan untuk gambaran yang lebih jujur.',
+        body: 'Jika hari ini asupan melewati target, hindari melewatkan makan keesokan harinya secara ekstrem. Cukup kembali ke jadwal makan normal, minum cukup air, dan catat kembali seperti biasa. Kebiasaan kecil yang diulang mengalahkan diet ketat sesaat.'
+      }
+    ];
+
+    const ACTIVITY_PRESETS = [
+      { id: 'jalan', label: 'Jalan Kaki', kcalPerMin: 4.0, hasDist: true },
+      { id: 'lari', label: 'Berlari / Jogging', kcalPerMin: 9.2, hasDist: true },
+      { id: 'sepeda', label: 'Bersepeda', kcalPerMin: 7.0, hasDist: true },
+      { id: 'beban', label: 'Latihan Beban / Gym', kcalPerMin: 5.5, hasDist: false },
+      { id: 'langkah', label: 'Langkah Harian', kcalPerMin: 0, hasDist: false, isSteps: true },
+      { id: 'lainnya', label: 'Olahraga Lainnya', kcalPerMin: 5.0, hasDist: false }
+    ];
+
+    const MEAL_LABELS = {
+      sarapan: { label: 'Sarapan', icon: 'sunrise' },
+      siang: { label: 'Makan Siang', icon: 'sun' },
+      malam: { label: 'Makan Malam', icon: 'moon' },
+      camilan: { label: 'Camilan', icon: 'coffee' }
+    };
+
+    const STORAGE_KEY = 'dayfit_state_v1';
+
+    // ==================== HELPERS ====================
+    function getTodayStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function shiftDateStr(dateStr, deltaDays) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + deltaDays);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatDateIndo(dateStr) {
+      const today = getTodayStr();
+      if (dateStr === today) return 'Hari Ini';
+      if (dateStr === shiftDateStr(today, -1)) return 'Kemarin';
+      if (dateStr === shiftDateStr(today, 1)) return 'Besok';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      return `${d} ${months[m - 1]} ${y}`;
+    }
+
+    function nowTimeStr() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function defaultState() {
+      const today = getTodayStr();
+      return {
+        onboardingCompleted: false,
+        profile: {
+          name: 'Kamu',
+          gender: 'pria',
+          age: 27,
+          heightCm: 170,
+          weightKg: 72,
+          targetWeightKg: 66,
+          activity: 'ringan',
+          goal: 'turun',
+          preferences: ['Masakan Rumahan'],
+          allergies: [],
+          customKcal: null
+        },
+        selectedDate: today,
+        foodLogs: {},
+        customFoods: [],
+        favoriteFoodIds: ['f1', 'f8', 'f10', 'f4'],
+        myMenus: [
+          {
+            id: 'm1', name: 'Sarapan Simpel Tinggi Protein',
+            items: [
+              { foodId: 'f10', qty: 2 },
+              { foodId: 'f24', qty: 2 },
+              { foodId: 'f22', qty: 1 }
+            ]
+          }
+        ],
+        waterLogs: {},
+        waterTargetMl: 2000,
+        waterCupMl: 250,
+        waterBottleMl: 500,
+        activityLogs: {},
+        weightLogs: [
+          { date: today, weightKg: 72.0, waistCm: null }
+        ],
+        progressPhotos: [],
+        mealPlan: {
+          filterPref: 'semua',
+          servings: 1,
+          slots: { sarapan: 'r1', siang: 'r3', malam: 'r5', camilan: 'r7' }
+        },
+        shoppingChecked: {},
+        shoppingAtHome: {},
+        shoppingManual: [],
+        savedRecipes: ['r1', 'r3'],
+        reminders: {
+          meals: { on: true, time: '12:00', label: 'Catat makan siang' },
+          water: { on: true, time: '15:00', label: 'Minum air putih' },
+          activity: { on: false, time: '17:30', label: 'Aktivitas harian' },
+          weight: { on: false, time: '07:00', label: 'Timbang berat mingguan' },
+          weekly: { on: true, time: '19:00', label: 'Evaluasi mingguan' },
+          quietStart: '22:00',
+          quietEnd: '06:30'
+        },
+        habits: [
+          { id: 'h1', title: 'Minum segelas air setelah bangun', completedDates: [] },
+          { id: 'h2', title: 'Siapkan bekal atau rencana makan besok', completedDates: [] }
+        ],
+        savedArticles: [],
+        devicePermissions: { steps: false, workout: false, weight: false, sleep: false },
+        geminiApiKey: ''
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        return { ...defaultState(), ...parsed, profile: { ...defaultState().profile, ...(parsed.profile || {}) } };
+      } catch (e) {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) { /* storage unavailable in private mode */ }
+    }
+
+    let state = loadState();
+    let currentTab = 'today';
+    let planSubTab = 'mealplan';
+    let progressRange = 7;
+    let showMacroDetail = false;
+    let showExtraDetails = { water: false, activity: false };
+    let weightChartInstance = null;
+    let calorieChartInstance = null;
+    let lastUndoAction = null;
+
+    // ==================== ESTIMASI KALORI & NUTRISI (Mifflin-St Jeor) ====================
+    function calcTargets(profile = state.profile) {
+      const w = Number(profile.weightKg) || 70;
+      const h = Number(profile.heightCm) || 170;
+      const a = Number(profile.age) || 27;
+      const bmr = profile.gender === 'wanita'
+        ? (10 * w) + (6.25 * h) - (5 * a) - 161
+        : (10 * w) + (6.25 * h) - (5 * a) + 5;
+      const multMap = { duduk: 1.2, ringan: 1.375, sedang: 1.55, aktif: 1.725 };
+      const tdee = bmr * (multMap[profile.activity] || 1.375);
+      let estKcal = tdee;
+      if (profile.goal === 'turun') estKcal = Math.max(1200, tdee - 400);
+      else if (profile.goal === 'naik') estKcal = tdee + 300;
+      estKcal = Math.round(estKcal / 10) * 10;
+
+      const finalKcal = profile.customKcal && Number(profile.customKcal) >= 1000
+        ? Number(profile.customKcal)
+        : estKcal;
+
+      const proteinRatio = profile.goal === 'turun' ? 0.28 : 0.25;
+      const fatRatio = 0.25;
+      const carbRatio = 1 - proteinRatio - fatRatio;
+
+      return {
+        bmr: Math.round(bmr),
+        tdee: Math.round(tdee),
+        estKcal,
+        kcal: finalKcal,
+        isCustom: Boolean(profile.customKcal),
+        protein: Math.round((finalKcal * proteinRatio) / 4),
+        carbs: Math.round((finalKcal * carbRatio) / 4),
+        fat: Math.round((finalKcal * fatRatio) / 9)
+      };
+    }
+
+    function getAllFoods() {
+      return [...state.customFoods, ...FOOD_DB];
+    }
+
+    function getDayFoodLogs(dateStr = state.selectedDate) {
+      return state.foodLogs[dateStr] || [];
+    }
+
+    function getDayTotals(dateStr = state.selectedDate) {
+      const logs = getDayFoodLogs(dateStr);
+      return logs.reduce((acc, item) => {
+        acc.kcal += Number(item.kcal) || 0;
+        acc.protein += Number(item.protein) || 0;
+        acc.carbs += Number(item.carbs) || 0;
+        acc.fat += Number(item.fat) || 0;
+        return acc;
+      }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+    }
+
+    function getDayWaterMl(dateStr = state.selectedDate) {
+      return (state.waterLogs[dateStr] || []).reduce((s, x) => s + (Number(x.ml) || 0), 0);
+    }
+
+    function getDayActivity(dateStr = state.selectedDate) {
+      const arr = state.activityLogs[dateStr] || [];
+      return {
+        count: arr.length,
+        estKcal: arr.reduce((s, x) => s + (Number(x.estKcal) || 0), 0),
+        steps: arr.reduce((s, x) => s + (Number(x.steps) || 0), 0),
+        mins: arr.reduce((s, x) => s + (Number(x.durationMin) || 0), 0)
+      };
+    }
+
+    // ==================== AI VISION & BARCODE API ====================
+    function compressImageToJpegBase64(file, maxDim = 1024, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal membaca file foto.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Format gambar tidak didukung browser ini.'));
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            const base64 = dataUrl.split(',')[1];
+            resolve({ dataUrl, base64, mimeType: 'image/jpeg' });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function analyzeFoodPhotoWithGemini(base64Data, mimeType) {
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ base64Data, mimeType })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Gagal menganalisis foto (HTTP ${res.status}).`);
+      }
+      return data;
+    }
+
+    async function lookupBarcodeOpenFoodFacts(code) {
+      try {
+        const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`;
+        const res = await fetch(url);
+        if (!res.ok) return null;
+      const data = await res.json();
+      if (!data || data.status !== 1 || !data.product) return null;
+      const p = data.product;
+      const n = p.nutriments || {};
+      const hasServing = Number(n['energy-kcal_serving']) > 0;
+      const kcal = Math.round(hasServing ? Number(n['energy-kcal_serving']) : (Number(n['energy-kcal_100g']) || 0));
+      const protein = Number((hasServing ? (Number(n.proteins_serving) || 0) : (Number(n.proteins_100g) || 0)).toFixed(1));
+      const carbs = Number((hasServing ? (Number(n.carbohydrates_serving) || 0) : (Number(n.carbohydrates_100g) || 0)).toFixed(1));
+      const fat = Number((hasServing ? (Number(n.fat_serving) || 0) : (Number(n.fat_100g) || 0)).toFixed(1));
+      return {
+        id: 'off_' + code,
+        name: p.product_name || p.product_name_id || `Produk (${code})`,
+        brand: p.brands || 'Open Food Facts',
+        unit: hasServing && p.serving_size ? p.serving_size : '100g',
+        grams: Number(p.serving_quantity) || 100,
+        kcal, protein, carbs, fat,
+        verified: true,
+        barcode: code
+      };
+      } catch (err) {
+        return null;
+      }
+    }
+
+    // ==================== TOAST & MODAL ====================
+    function showToast(message, undoCallback = null) {
+      const container = document.getElementById('toastContainer');
+      container.innerHTML = '';
+      lastUndoAction = undoCallback;
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto bg-slate-900 text-white text-xs sm:text-sm px-4 py-3 rounded-2xl shadow-xl flex items-center justify-between gap-3 animate-slide-up';
+      el.innerHTML = `
+        <span class="leading-snug">${escapeHtml(message)}</span>
+        ${undoCallback ? '<button id="toastUndoBtn" type="button" class="shrink-0 font-semibold text-brand-200 hover:text-white px-2 py-1 rounded-lg bg-white/10">Urungkan</button>' : ''}
+      `;
+      container.appendChild(el);
+      if (undoCallback) {
+        const btn = document.getElementById('toastUndoBtn');
+        if (btn) {
+          btn.addEventListener('click', () => {
+            if (typeof lastUndoAction === 'function') {
+              const fn = lastUndoAction;
+              lastUndoAction = null;
+              fn();
+            }
+            container.innerHTML = '';
+          });
+        }
+      }
+      setTimeout(() => {
+        if (container.contains(el)) el.remove();
+      }, 4500);
+    }
+
+    function openModal(html, onReady) {
+      const root = document.getElementById('modalRoot');
+      const panel = document.getElementById('modalPanel');
+      panel.innerHTML = html;
+      root.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+      if (typeof onReady === 'function') onReady(panel);
+    }
+
+    function closeModal() {
+      document.getElementById('modalRoot').classList.add('hidden');
+      document.getElementById('modalPanel').innerHTML = '';
+    }
+
+    document.getElementById('modalRoot').addEventListener('click', (e) => {
+      if (e.target.id === 'modalRoot') closeModal();
+    });
+
+    // ==================== MUTATIONS ====================
+    function addFoodEntry(entry, dateStr = state.selectedDate) {
+      if (!state.foodLogs[dateStr]) state.foodLogs[dateStr] = [];
+      const newEntry = { id: uid('fl'), time: nowTimeStr(), ...entry };
+      state.foodLogs[dateStr].push(newEntry);
+      saveState();
+      render();
+      showToast(`Tersimpan: ${newEntry.name} (${Math.round(newEntry.kcal)} kkal)`, () => {
+        state.foodLogs[dateStr] = (state.foodLogs[dateStr] || []).filter(x => x.id !== newEntry.id);
+        saveState();
+        render();
+        showToast('Catatan makan dibatalkan.');
+      });
+    }
+
+    function deleteFoodEntry(id, dateStr = state.selectedDate) {
+      const list = state.foodLogs[dateStr] || [];
+      const removed = list.find(x => x.id === id);
+      if (!removed) return;
+      state.foodLogs[dateStr] = list.filter(x => x.id !== id);
+      saveState();
+      render();
+      showToast(`Dihapus: ${removed.name}`, () => {
+        if (!state.foodLogs[dateStr]) state.foodLogs[dateStr] = [];
+        state.foodLogs[dateStr].push(removed);
+        saveState();
+        render();
+      });
+    }
+
+    function addWater(ml, label) {
+      const dateStr = state.selectedDate;
+      if (!state.waterLogs[dateStr]) state.waterLogs[dateStr] = [];
+      const item = { id: uid('w'), ml: Number(ml), label: label || `${ml} ml`, time: nowTimeStr() };
+      state.waterLogs[dateStr].push(item);
+      saveState();
+      render();
+      showToast(`+${ml} ml air dicatat`, () => {
+        state.waterLogs[dateStr] = (state.waterLogs[dateStr] || []).filter(x => x.id !== item.id);
+        saveState();
+        render();
+      });
+    }
+
+    // ==================== RENDER MAIN ====================
+    function updateHeaderAndNav() {
+      const titleEl = document.getElementById('headerTitle');
+      const subEl = document.getElementById('headerSubtitle');
+      const dateText = document.getElementById('dateLabelText');
+      const dateNavGroup = document.getElementById('btnDatePrev').parentElement;
+
+      dateText.textContent = formatDateIndo(state.selectedDate);
+      const map = {
+        today: { t: 'Dayfit', s: `Halo, ${state.profile.name}`, showDate: true },
+        plan: { t: 'Rencana Makan', s: 'Meal plan, resep & daftar belanja', showDate: false },
+        progress: { t: 'Progres', s: 'Tren berat, konsistensi & ukuran', showDate: false },
+        profile: { t: 'Profil & Kendali', s: 'Target, pengingat & privasi data', showDate: false }
+      };
+      const cfg = map[currentTab] || map.today;
+      titleEl.textContent = cfg.t;
+      subEl.textContent = cfg.s;
+      dateNavGroup.style.display = cfg.showDate ? 'flex' : 'none';
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === currentTab;
+        btn.classList.toggle('text-brand-600', active);
+        btn.classList.toggle('text-slate-500', !active);
+      });
+    }
+
+    function render() {
+      updateHeaderAndNav();
+      const main = document.getElementById('mainContent');
+      if (weightChartInstance) { weightChartInstance.destroy(); weightChartInstance = null; }
+      if (calorieChartInstance) { calorieChartInstance.destroy(); calorieChartInstance = null; }
+
+      if (currentTab === 'today') renderToday(main);
+      else if (currentTab === 'plan') renderPlan(main);
+      else if (currentTab === 'progress') renderProgress(main);
+      else if (currentTab === 'profile') renderProfile(main);
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ==================== VIEW 1: HARI INI ====================
+    function renderToday(container) {
+      const target = calcTargets();
+      const totals = getDayTotals();
+      const logs = getDayFoodLogs();
+      const pct = target.kcal > 0 ? Math.min(100, Math.round((totals.kcal / target.kcal) * 100)) : 0;
+      const diff = target.kcal - Math.round(totals.kcal);
+      const isOver = diff < 0;
+      const waterMl = getDayWaterMl();
+      const waterPct = state.waterTargetMl > 0 ? Math.min(100, Math.round((waterMl / state.waterTargetMl) * 100)) : 0;
+      const act = getDayActivity();
+
+      // Status message — bahasa suportif & tidak menyalahkan (PDF hal. 4)
+      let statusBanner = '';
+      if (logs.length === 0) {
+        statusBanner = `<div class="mt-3 px-3 py-2 rounded-xl bg-brand-50 text-brand-800 text-xs flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 shrink-0 text-brand-600"></i>
+          <span>Belum ada makanan tercatat untuk ${formatDateIndo(state.selectedDate).toLowerCase()}. Mulai dari makan pertamamu.</span>
+        </div>`;
+      } else if (isOver) {
+        statusBanner = `<div class="mt-3 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 text-xs flex items-start gap-2">
+          <i data-lucide="info" class="w-4 h-4 shrink-0 text-amber-600 mt-0.5"></i>
+          <span>Asupan tercatat melewati target hari ini (+${Math.abs(diff)} kkal). Target bisa kamu evaluasi kembali.</span>
+        </div>`;
+      } else {
+        statusBanner = `<div class="mt-3 px-3 py-2 rounded-xl bg-brand-50 text-brand-800 text-xs flex items-center justify-between">
+          <span>Sisa estimasi hari ini: <strong>${diff} kkal</strong></span>
+          <span class="font-medium text-brand-700">${pct}% tercapai</span>
+        </div>`;
+      }
+
+      const onboardingCard = !state.onboardingCompleted ? `
+        <section class="bg-brand-600 text-white rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-medium text-brand-100">Langkah awal (1 menit)</p>
+            <h2 class="text-sm font-bold mt-0.5">Atur tujuan & target dietmu</h2>
+            <p class="text-xs text-brand-100 mt-0.5">6 langkah singkat agar estimasi kalori sesuai tubuhmu.</p>
+          </div>
+          <button id="btnStartOnboarding" type="button" class="shrink-0 px-3.5 py-2 rounded-xl bg-white text-brand-700 font-semibold text-xs hover:bg-brand-50 active:scale-95 transition">
+            Mulai
+          </button>
+        </section>
+      ` : '';
+
+      // 1. Ringkasan hari ini (Prioritas 1)
+      const summaryHtml = `
+        <section class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-sm">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-semibold text-slate-500">Asupan tercatat</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">${target.isCustom ? 'Target pribadi' : 'Estimasi'}</span>
+              </div>
+              <div class="flex items-baseline gap-1.5 mt-1">
+                <span class="text-3xl font-bold tracking-tight text-slate-900">${Math.round(totals.kcal)}</span>
+                <span class="text-sm text-slate-500">/ ${target.kcal} kkal</span>
+              </div>
+            </div>
+            <button id="btnToggleMacroDetail" type="button" class="text-xs font-semibold text-brand-600 hover:text-brand-700 px-2.5 py-1.5 rounded-lg bg-brand-50">
+              ${showMacroDetail ? 'Tutup detail' : 'Lihat detail'}
+            </button>
+          </div>
+
+          <div class="mt-3 w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-300 ${isOver ? 'bg-amber-500' : 'bg-brand-600'}" style="width:${pct}%"></div>
+          </div>
+
+          ${statusBanner}
+
+          ${showMacroDetail ? `
+            <div class="mt-3.5 pt-3.5 border-t border-slate-100 grid grid-cols-3 gap-2.5">
+              ${renderMacroMini('Protein', totals.protein, target.protein, 'bg-emerald-500')}
+              ${renderMacroMini('Karbo', totals.carbs, target.carbs, 'bg-sky-500')}
+              ${renderMacroMini('Lemak', totals.fat, target.fat, 'bg-amber-500')}
+            </div>
+            <p class="mt-2.5 text-[11px] text-slate-500">Target nutrisi merupakan estimasi awal berdasarkan profil (${state.profile.goal === 'turun' ? 'turun berat badan' : state.profile.goal === 'naik' ? 'naik berat badan' : 'menjaga berat badan'}) dan dapat diubah di Profil.</p>
+          ` : ''}
+        </section>
+      `;
+
+      // 2. Tombol utama Catat makan (Prioritas 2)
+      const primaryActionHtml = `
+        <div class="grid grid-cols-3 gap-2">
+          <button id="btnMainLogFood" type="button" class="col-span-2 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] transition text-white rounded-2xl py-3 px-4 font-semibold text-sm flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>Catat makan</span>
+          </button>
+          <button id="btnQuickScan" type="button" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-2xl py-3 px-3 font-medium text-xs flex items-center justify-center gap-1.5">
+            <i data-lucide="scan-line" class="w-4 h-4 text-brand-600"></i>
+            <span>Scan / Foto</span>
+          </button>
+        </div>
+      `;
+
+      // 3. Catatan per waktu makan (Prioritas 3)
+      const mealsHtml = Object.keys(MEAL_LABELS).map(mealKey => {
+        const info = MEAL_LABELS[mealKey];
+        const mealItems = logs.filter(x => x.mealType === mealKey);
+        const mealKcal = Math.round(mealItems.reduce((s, x) => s + (Number(x.kcal) || 0), 0));
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/70 overflow-hidden">
+            <div class="px-4 py-3 flex items-center justify-between bg-white">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-brand-50 text-brand-700 flex items-center justify-center">
+                  <i data-lucide="${info.icon}" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-semibold text-slate-800">${info.label}</h3>
+                  <p class="text-[11px] text-slate-500">${mealItems.length > 0 ? `${mealKcal} kkal · ${mealItems.length} item` : 'Belum dicatat'}</p>
+                </div>
+              </div>
+              <button data-add-meal="${mealKey}" type="button" class="px-2.5 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-semibold flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Tambah</span>
+              </button>
+            </div>
+            ${mealItems.length > 0 ? `
+              <div class="border-t border-slate-100 divide-y divide-slate-100">
+                ${mealItems.map(item => `
+                  <div class="px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50/70">
+                    <button data-edit-log="${item.id}" type="button" class="flex-1 text-left min-w-0">
+                      <p class="text-sm font-medium text-slate-800 truncate">${escapeHtml(item.name)}</p>
+                      <p class="text-[11px] text-slate-500">${item.qty} ${escapeHtml(item.unit)} · ${item.time || ''} · P ${Math.round(item.protein)}g · K ${Math.round(item.carbs)}g · L ${Math.round(item.fat)}g</p>
+                    </button>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="text-xs font-semibold text-slate-700">${Math.round(item.kcal)} kkal</span>
+                      <button data-del-log="${item.id}" type="button" aria-label="Hapus catatan" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      // 4. Ringkasan tambahan: Protein, Air, Aktivitas (Prioritas 4 — rincian dibuka jika dibutuhkan)
+      const waterItems = state.waterLogs[state.selectedDate] || [];
+      const actItems = state.activityLogs[state.selectedDate] || [];
+
+      const extrasHtml = `
+        <section class="space-y-2.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 px-1">Ringkasan tambahan</h2>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="bg-white rounded-2xl p-3 border border-slate-200/70">
+              <p class="text-[11px] text-slate-500 font-medium">Protein</p>
+              <p class="text-base font-bold text-slate-900 mt-0.5">${Math.round(totals.protein)}<span class="text-xs font-normal text-slate-500">/${target.protein}g</span></p>
+              <p class="text-[10px] text-emerald-700 mt-0.5">${target.protein > 0 ? Math.min(100, Math.round((totals.protein / target.protein) * 100)) : 0}% target</p>
+            </div>
+            <button id="btnToggleWaterCard" type="button" class="text-left bg-white rounded-2xl p-3 border ${showExtraDetails.water ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200/70'}">
+              <p class="text-[11px] text-slate-500 font-medium flex items-center justify-between">Air <i data-lucide="droplets" class="w-3.5 h-3.5 text-sky-500"></i></p>
+              <p class="text-base font-bold text-slate-900 mt-0.5">${waterMl}<span class="text-xs font-normal text-slate-500"> ml</span></p>
+              <p class="text-[10px] text-sky-700 mt-0.5">${waterPct}% dari ${state.waterTargetMl}</p>
+            </button>
+            <button id="btnToggleActCard" type="button" class="text-left bg-white rounded-2xl p-3 border ${showExtraDetails.activity ? 'border-brand-400 ring-1 ring-brand-200' : 'border-slate-200/70'}">
+              <p class="text-[11px] text-slate-500 font-medium flex items-center justify-between">Aktivitas <i data-lucide="footprints" class="w-3.5 h-3.5 text-brand-600"></i></p>
+              <p class="text-base font-bold text-slate-900 mt-0.5">${act.estKcal}<span class="text-xs font-normal text-slate-500"> kkal</span></p>
+              <p class="text-[10px] text-slate-500 mt-0.5">${act.count > 0 ? `${act.count} sesi (perkiraan)` : 'Tap untuk catat'}</p>
+            </button>
+          </div>
+
+          <!-- Panel Catatan Minum Air -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-800">Catatan minum air</h3>
+                <p class="text-xs text-slate-500">${waterMl} / ${state.waterTargetMl} ml hari ini</p>
+              </div>
+              <button id="btnWaterSettings" type="button" class="text-xs font-medium text-brand-600 hover:underline">Atur wadah</button>
+            </div>
+            <div class="w-full h-2 bg-sky-100 rounded-full overflow-hidden">
+              <div class="h-full bg-sky-500 rounded-full transition-all" style="width:${waterPct}%"></div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button id="btnAddCup" type="button" class="py-2 px-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-semibold">+${state.waterCupMl} ml (Gelas)</button>
+              <button id="btnAddBottle" type="button" class="py-2 px-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-semibold">+${state.waterBottleMl} ml (Botol)</button>
+              <button id="btnAddCustomWater" type="button" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium">+ Custom</button>
+            </div>
+            ${showExtraDetails.water && waterItems.length > 0 ? `
+              <div class="pt-2 border-t border-slate-100 space-y-1.5">
+                <p class="text-[11px] font-medium text-slate-500">Riwayat minum hari ini:</p>
+                ${waterItems.map(w => `
+                  <div class="flex items-center justify-between text-xs text-slate-600">
+                    <span>${w.time} · ${escapeHtml(w.label)}</span>
+                    <button data-del-water="${w.id}" type="button" class="text-rose-500 hover:underline">Batalkan</button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Panel Aktivitas & Olahraga -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-800">Aktivitas & olahraga</h3>
+                <p class="text-xs text-slate-500">${act.count > 0 ? `${act.mins} menit · ${act.steps > 0 ? act.steps + ' langkah · ' : ''}~${act.estKcal} kkal (perkiraan)` : 'Belum ada aktivitas dicatat'}</p>
+              </div>
+              <button id="btnAddActivity" type="button" class="px-3 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-semibold">+ Catat</button>
+            </div>
+            ${actItems.length > 0 ? `
+              <div class="pt-2 border-t border-slate-100 divide-y divide-slate-100">
+                ${actItems.map(a => `
+                  <div class="py-2 flex items-center justify-between text-xs">
+                    <div>
+                      <p class="font-medium text-slate-800">${escapeHtml(a.label)} <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">${escapeHtml(a.source)}</span></p>
+                      <p class="text-slate-500">${a.steps ? `${a.steps} langkah` : `${a.durationMin} menit`}${a.distanceKm ? ` · ${a.distanceKm} km` : ''} · ~${a.estKcal} kkal (perkiraan)</p>
+                    </div>
+                    <button data-del-act="${a.id}" type="button" class="text-slate-400 hover:text-rose-600 p-1"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        </section>
+      `;
+
+      container.innerHTML = onboardingCard + summaryHtml + primaryActionHtml + `<section class="space-y-2.5">${mealsHtml}</section>` + extrasHtml;
+
+      // Listeners Hari Ini
+      const btnOnb = document.getElementById('btnStartOnboarding');
+      if (btnOnb) btnOnb.addEventListener('click', () => openOnboardingModal(1));
+      document.getElementById('btnToggleMacroDetail').addEventListener('click', () => { showMacroDetail = !showMacroDetail; render(); });
+      document.getElementById('btnMainLogFood').addEventListener('click', () => openFoodLogModal('sarapan', 'search'));
+      document.getElementById('btnQuickScan').addEventListener('click', () => openFoodLogModal('siang', 'scan'));
+
+      container.querySelectorAll('[data-add-meal]').forEach(btn => {
+        btn.addEventListener('click', () => openFoodLogModal(btn.dataset.addMeal, 'search'));
+      });
+      container.querySelectorAll('[data-edit-log]').forEach(btn => {
+        btn.addEventListener('click', () => openEditFoodLogModal(btn.dataset.editLog));
+      });
+      container.querySelectorAll('[data-del-log]').forEach(btn => {
+        btn.addEventListener('click', () => deleteFoodEntry(btn.dataset.delLog));
+      });
+
+      document.getElementById('btnToggleWaterCard').addEventListener('click', () => { showExtraDetails.water = !showExtraDetails.water; render(); });
+      document.getElementById('btnToggleActCard').addEventListener('click', () => { showExtraDetails.activity = !showExtraDetails.activity; openActivityModal(); });
+      document.getElementById('btnAddCup').addEventListener('click', () => addWater(state.waterCupMl, 'Gelas'));
+      document.getElementById('btnAddBottle').addEventListener('click', () => addWater(state.waterBottleMl, 'Botol'));
+      document.getElementById('btnAddCustomWater').addEventListener('click', openCustomWaterModal);
+      document.getElementById('btnWaterSettings').addEventListener('click', openWaterSettingsModal);
+      document.getElementById('btnAddActivity').addEventListener('click', openActivityModal);
+
+      container.querySelectorAll('[data-del-water]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.waterLogs[state.selectedDate] = (state.waterLogs[state.selectedDate] || []).filter(x => x.id !== btn.dataset.delWater);
+          saveState(); render();
+        });
+      });
+      container.querySelectorAll('[data-del-act]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activityLogs[state.selectedDate] = (state.activityLogs[state.selectedDate] || []).filter(x => x.id !== btn.dataset.delAct);
+          saveState(); render();
+        });
+      });
+    }
+
+    function renderMacroMini(label, cur, tgt, colorClass) {
+      const pct = tgt > 0 ? Math.min(100, Math.round((cur / tgt) * 100)) : 0;
+      return `
+        <div>
+          <div class="flex justify-between text-[11px]">
+            <span class="font-medium text-slate-600">${label}</span>
+            <span class="font-semibold text-slate-800">${Math.round(cur)}/${tgt}g</span>
+          </div>
+          <div class="mt-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full ${colorClass} rounded-full" style="width:${pct}%"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== VIEW 2: RENCANA (MEAL PLAN, RESEP, BELANJA) ====================
+    function renderPlan(container) {
+      const subNav = `
+        <div class="grid grid-cols-3 bg-slate-200/70 p-1 rounded-2xl text-xs font-semibold">
+          <button data-plan-tab="mealplan" type="button" class="py-2 rounded-xl transition ${planSubTab === 'mealplan' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'}">Meal Plan</button>
+          <button data-plan-tab="recipes" type="button" class="py-2 rounded-xl transition ${planSubTab === 'recipes' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'}">Resep</button>
+          <button data-plan-tab="shopping" type="button" class="py-2 rounded-xl transition ${planSubTab === 'shopping' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'}">Belanja</button>
+        </div>
+      `;
+
+      let body = '';
+      if (planSubTab === 'mealplan') {
+        const slots = state.mealPlan.slots;
+        const chosenRecipes = Object.keys(MEAL_LABELS).map(k => RECIPES.find(r => r.id === slots[k]) || RECIPES.find(r => r.mealType === k));
+        const totalPlanKcal = chosenRecipes.reduce((s, r) => s + (r ? r.kcal : 0), 0);
+        const prefs = [
+          { id: 'semua', label: 'Semua' },
+          { id: 'seimbang', label: 'Seimbang' },
+          { id: 'tinggi-protein', label: 'Tinggi Protein' },
+          { id: 'hemat', label: 'Hemat' },
+          { id: 'tanpa-gorengan', label: 'Tanpa Gorengan' }
+        ];
+        body = `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Rencana menu hari ini</h2>
+                <p class="text-xs text-slate-500">Total rencana: <strong>${totalPlanKcal} kkal</strong> · Untuk ${state.mealPlan.servings} porsi</p>
+              </div>
+              <div class="flex items-center gap-1 bg-slate-100 rounded-xl p-1">
+                <button id="btnPlanServMinus" type="button" class="w-6 h-6 rounded-lg bg-white text-slate-700 font-bold text-xs">-</button>
+                <span class="px-2 text-xs font-semibold">${state.mealPlan.servings} org</span>
+                <button id="btnPlanServPlus" type="button" class="w-6 h-6 rounded-lg bg-white text-slate-700 font-bold text-xs">+</button>
+              </div>
+            </div>
+            <div class="flex gap-1.5 overflow-x-auto hide-scrollbar pb-0.5">
+              ${prefs.map(p => `
+                <button data-plan-filter="${p.id}" type="button" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border ${state.mealPlan.filterPref === p.id ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">${p.label}</button>
+              `).join('')}
+            </div>
+            <p class="text-[11px] text-slate-500 bg-brand-50 px-3 py-2 rounded-xl">Menu rencana tidak otomatis masuk catatan makan. Tekan <strong>Sudah dimakan</strong> setelah kamu mengonsumsinya.</p>
+          </div>
+
+          <div class="space-y-2.5">
+            ${Object.keys(MEAL_LABELS).map(mealKey => {
+              const r = RECIPES.find(x => x.id === slots[mealKey]) || RECIPES.find(x => x.mealType === mealKey);
+              return `
+                <div class="bg-white rounded-2xl p-4 border border-slate-200/70">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <span class="text-[11px] font-semibold text-brand-700 uppercase tracking-wide">${MEAL_LABELS[mealKey].label}</span>
+                      <h3 class="text-sm font-bold text-slate-900 mt-0.5">${escapeHtml(r.name)}</h3>
+                      <p class="text-xs text-slate-500 mt-0.5">${r.kcal} kkal · P ${r.protein}g · K ${r.carbs}g · L ${r.fat}g · ${r.prepMin} mnt</p>
+                    </div>
+                    <button data-open-recipe="${r.id}" type="button" class="text-xs font-medium text-brand-600 hover:underline shrink-0">Resep</button>
+                  </div>
+                  <div class="mt-3 flex gap-2">
+                    <button data-swap-meal="${mealKey}" type="button" class="flex-1 py-2 px-3 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50">Ganti menu</button>
+                    <button data-eat-plan="${r.id}" data-meal-key="${mealKey}" type="button" class="flex-1 py-2 px-3 rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700">Sudah dimakan</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (planSubTab === 'recipes') {
+        body = `
+          <div class="space-y-2.5">
+            ${RECIPES.map(r => {
+              const isFav = state.savedRecipes.includes(r.id);
+              return `
+                <div class="bg-white rounded-2xl p-4 border border-slate-200/70">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-50 text-brand-700">${MEAL_LABELS[r.mealType].label}</span>
+                      <h3 class="text-sm font-bold text-slate-900 mt-1.5">${escapeHtml(r.name)}</h3>
+                      <p class="text-xs text-slate-500 mt-0.5">${r.kcal} kkal/porsi · P ${r.protein}g · Waktu ${r.prepMin} menit</p>
+                    </div>
+                    <button data-fav-recipe="${r.id}" type="button" aria-label="Simpan resep" class="p-2 rounded-xl ${isFav ? 'text-amber-500 bg-amber-50' : 'text-slate-400 bg-slate-50'}">
+                      <i data-lucide="bookmark" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                  <div class="mt-3 flex gap-2">
+                    <button data-open-recipe="${r.id}" type="button" class="flex-1 py-2 rounded-xl bg-brand-50 text-brand-700 text-xs font-semibold hover:bg-brand-100">Lihat bahan & langkah</button>
+                    <button data-use-recipe="${r.id}" type="button" class="px-3 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50">Pakai di rencana</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        // Daftar Belanja terhubung otomatis dengan Meal Plan!
+        const itemsMap = {};
+        const mult = state.mealPlan.servings || 1;
+        Object.values(state.mealPlan.slots).forEach(rid => {
+          const r = RECIPES.find(x => x.id === rid);
+          if (!r) return;
+          r.ingredients.forEach(ing => {
+            const key = `${ing.name.toLowerCase()}_${ing.unit}`;
+            if (!itemsMap[key]) itemsMap[key] = { key, name: ing.name, qty: 0, unit: ing.unit, cat: ing.cat };
+            itemsMap[key].qty += ing.qty * mult;
+          });
+        });
+        state.shoppingManual.forEach(m => {
+          itemsMap[m.id] = { key: m.id, name: m.name, qty: m.qty, unit: m.unit || '', cat: m.cat || 'Tambahan Manual', manual: true };
+        });
+        const grouped = {};
+        Object.values(itemsMap).forEach(it => {
+          if (!grouped[it.cat]) grouped[it.cat] = [];
+          grouped[it.cat].push(it);
+        });
+
+        body = `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Daftar belanja otomatis</h2>
+                <p class="text-xs text-slate-500">Digabung dari Meal Plan (${mult} porsi).</p>
+              </div>
+              <button id="btnAddManualShop" type="button" class="px-3 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">+ Tambah</button>
+            </div>
+            <div class="space-y-4">
+              ${Object.keys(grouped).map(cat => `
+                <div>
+                  <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">${escapeHtml(cat)}</h3>
+                  <div class="space-y-1.5">
+                    ${grouped[cat].map(it => {
+                      const checked = Boolean(state.shoppingChecked[it.key]);
+                      const atHome = Boolean(state.shoppingAtHome[it.key]);
+                      return `
+                        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${checked || atHome ? 'bg-slate-50 border-slate-100' : 'bg-white border-slate-200/80'}">
+                          <label class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
+                            <input data-shop-check="${it.key}" type="checkbox" ${checked ? 'checked' : ''} class="w-4 h-4 rounded accent-brand-600" />
+                            <span class="text-xs sm:text-sm ${checked || atHome ? 'line-through text-slate-400' : 'text-slate-800 font-medium'} truncate">${escapeHtml(it.name)} (${it.qty} ${escapeHtml(it.unit)})</span>
+                          </label>
+                          <div class="flex items-center gap-1 shrink-0">
+                            <button data-shop-home="${it.key}" type="button" class="text-[10px] px-2 py-1 rounded-lg font-medium ${atHome ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${atHome ? 'Ada di rumah' : 'Punya?'}</button>
+                            ${it.manual ? `<button data-shop-del="${it.key}" type="button" class="text-slate-400 hover:text-rose-500 p-1"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>` : ''}
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = subNav + body;
+
+      container.querySelectorAll('[data-plan-tab]').forEach(btn => {
+        btn.addEventListener('click', () => { planSubTab = btn.dataset.planTab; render(); });
+      });
+
+      const minusBtn = document.getElementById('btnPlanServMinus');
+      if (minusBtn) minusBtn.addEventListener('click', () => { state.mealPlan.servings = Math.max(1, state.mealPlan.servings - 1); saveState(); render(); });
+      const plusBtn = document.getElementById('btnPlanServPlus');
+      if (plusBtn) plusBtn.addEventListener('click', () => { state.mealPlan.servings = Math.min(6, state.mealPlan.servings + 1); saveState(); render(); });
+
+      container.querySelectorAll('[data-plan-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.mealPlan.filterPref = btn.dataset.planFilter;
+          // Sesuaikan slot jika ada resep yang cocok dengan filter
+          if (state.mealPlan.filterPref !== 'semua') {
+            Object.keys(MEAL_LABELS).forEach(k => {
+              const match = RECIPES.find(r => r.mealType === k && r.tags.includes(state.mealPlan.filterPref));
+              if (match) state.mealPlan.slots[k] = match.id;
+            });
+          }
+          saveState(); render();
+        });
+      });
+
+      container.querySelectorAll('[data-swap-meal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.dataset.swapMeal;
+          const options = RECIPES.filter(r => r.mealType === k);
+          const idx = options.findIndex(r => r.id === state.mealPlan.slots[k]);
+          const next = options[(idx + 1) % options.length];
+          if (next) { state.mealPlan.slots[k] = next.id; saveState(); render(); showToast(`Menu diganti ke ${next.name}`); }
+        });
+      });
+
+      container.querySelectorAll('[data-eat-plan]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = RECIPES.find(x => x.id === btn.dataset.eatPlan);
+          if (!r) return;
+          openConfirmPlanMealModal(r, btn.dataset.mealKey);
+        });
+      });
+
+      container.querySelectorAll('[data-open-recipe]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = RECIPES.find(x => x.id === btn.dataset.openRecipe);
+          if (r) openRecipeDetailModal(r);
+        });
+      });
+
+      container.querySelectorAll('[data-fav-recipe]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.favRecipe;
+          if (state.savedRecipes.includes(id)) state.savedRecipes = state.savedRecipes.filter(x => x !== id);
+          else state.savedRecipes.push(id);
+          saveState(); render();
+        });
+      });
+
+      container.querySelectorAll('[data-use-recipe]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = RECIPES.find(x => x.id === btn.dataset.useRecipe);
+          if (!r) return;
+          state.mealPlan.slots[r.mealType] = r.id;
+          saveState();
+          showToast(`${r.name} dipasang di Meal Plan.`);
+        });
+      });
+
+      const addShopBtn = document.getElementById('btnAddManualShop');
+      if (addShopBtn) addShopBtn.addEventListener('click', openAddShoppingModal);
+
+      container.querySelectorAll('[data-shop-check]').forEach(cb => {
+        cb.addEventListener('change', () => { state.shoppingChecked[cb.dataset.shopCheck] = cb.checked; saveState(); render(); });
+      });
+      container.querySelectorAll('[data-shop-home]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.dataset.shopHome;
+          state.shoppingAtHome[k] = !state.shoppingAtHome[k];
+          saveState(); render();
+        });
+      });
+      container.querySelectorAll('[data-shop-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.shoppingManual = state.shoppingManual.filter(x => x.id !== btn.dataset.shopDel);
+          saveState(); render();
+        });
+      });
+    }
+
+    // ==================== VIEW 3: PROGRES ====================
+    function renderProgress(container) {
+      const today = getTodayStr();
+      const days = [];
+      for (let i = progressRange - 1; i >= 0; i--) days.push(shiftDateStr(today, -i));
+
+      const loggedDays = days.filter(d => (state.foodLogs[d] || []).length > 0);
+      const actDays = days.filter(d => (state.activityLogs[d] || []).length > 0);
+      const avgKcal = loggedDays.length > 0
+        ? Math.round(loggedDays.reduce((s, d) => s + getDayTotals(d).kcal, 0) / loggedDays.length)
+        : null;
+
+      const sortedWeights = [...state.weightLogs].sort((a, b) => a.date.localeCompare(b.date));
+      const latestWeight = sortedWeights.length > 0 ? sortedWeights[sortedWeights.length - 1] : null;
+      const firstWeight = sortedWeights.length > 0 ? sortedWeights[0] : null;
+      const weightDiff = (latestWeight && firstWeight) ? (latestWeight.weightKg - firstWeight.weightKg).toFixed(1) : '0.0';
+
+      container.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="inline-flex bg-slate-200/70 p-1 rounded-xl text-xs font-semibold">
+            <button data-range="7" type="button" class="px-3 py-1.5 rounded-lg ${progressRange === 7 ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'}">Mingguan (7h)</button>
+            <button data-range="30" type="button" class="px-3 py-1.5 rounded-lg ${progressRange === 30 ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'}">Bulanan (30h)</button>
+          </div>
+          <button id="btnLogWeight" type="button" class="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700">+ Catat berat</button>
+        </div>
+
+        <!-- Evaluasi deskriptif (PDF hal. 8) -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-3">
+          <h2 class="text-sm font-bold text-slate-900">Konsistensi & ringkasan</h2>
+          <p class="text-xs text-slate-700 bg-brand-50 px-3 py-2.5 rounded-xl leading-relaxed">
+            Kamu mencatat makan di <strong>${loggedDays.length} dari ${progressRange} hari</strong> terakhir${actDays.length > 0 ? ` dan mencatat aktivitas di ${actDays.length} hari` : ''}.
+          </p>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-slate-50 rounded-xl p-2.5">
+              <p class="text-[11px] text-slate-500">Berat terakhir</p>
+              <p class="text-sm font-bold text-slate-900 mt-0.5">${latestWeight ? `${latestWeight.weightKg} kg` : 'Belum ada'}</p>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-2.5">
+              <p class="text-[11px] text-slate-500">Perubahan</p>
+              <p class="text-sm font-bold text-slate-900 mt-0.5">${Number(weightDiff) > 0 ? '+' : ''}${weightDiff} kg</p>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-2.5">
+              <p class="text-[11px] text-slate-500">Rata-rata hari tercatat</p>
+              <p class="text-sm font-bold text-slate-900 mt-0.5">${avgKcal !== null ? `${avgKcal} kkal` : 'Belum ada'}</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Grafik Tren Berat Badan -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">Tren berat badan</h3>
+            <span class="text-[11px] text-slate-500">Target: ${state.profile.targetWeightKg} kg</span>
+          </div>
+          <div class="relative h-48">
+            <canvas id="weightChart"></canvas>
+          </div>
+        </section>
+
+        <!-- Grafik Pola Asupan (Hari kosong = Data belum tersedia, bukan 0) -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">Pola kalori tercatat</h3>
+            <span class="text-[11px] text-slate-500">Target ${calcTargets().kcal} kkal</span>
+          </div>
+          <div class="relative h-48">
+            <canvas id="calorieChart"></canvas>
+          </div>
+          <p class="text-[11px] text-slate-500">Hari tanpa catatan ditandai sebagai <strong>Data belum tersedia</strong> (tidak dihitung 0 kkal) agar tren tetap akurat.</p>
+        </section>
+
+        <!-- Pengukuran Tubuh & Foto Progres Privat -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Pengukuran & foto progres</h3>
+              <p class="text-[11px] text-slate-500">Opsional dan tersimpan privat di perangkatmu.</p>
+            </div>
+            <label class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">
+              + Foto
+              <input id="inputProgressPhoto" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+          <div class="text-xs text-slate-600 bg-slate-50 rounded-xl p-3 flex items-center justify-between">
+            <span>Lingkar pinggang terakhir</span>
+            <strong>${latestWeight && latestWeight.waistCm ? `${latestWeight.waistCm} cm` : 'Belum dicatat'}</strong>
+          </div>
+          ${state.progressPhotos.length > 0 ? `
+            <div class="grid grid-cols-3 gap-2">
+              ${state.progressPhotos.map(p => `
+                <div class="relative rounded-xl overflow-hidden border border-slate-200 aspect-square bg-slate-100">
+                  <img src="${p.dataUrl}" alt="Foto progres ${p.date}" class="w-full h-full object-cover" />
+                  <span class="absolute bottom-1 left-1 text-[10px] bg-black/60 text-white px-1.5 py-0.5 rounded">${p.date.slice(5)}</span>
+                  <button data-del-photo="${p.id}" type="button" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white text-[10px] flex items-center justify-center">×</button>
+                </div>
+              `).join('')}
+            </div>
+          ` : `<p class="text-xs text-slate-400">Belum ada foto progres tersimpan.</p>`}
+        </section>
+      `;
+
+      container.querySelectorAll('[data-range]').forEach(btn => {
+        btn.addEventListener('click', () => { progressRange = Number(btn.dataset.range); render(); });
+      });
+      document.getElementById('btnLogWeight').addEventListener('click', openWeightModal);
+
+      document.getElementById('inputProgressPhoto').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.progressPhotos.unshift({ id: uid('ph'), date: getTodayStr(), dataUrl: reader.result });
+          if (state.progressPhotos.length > 6) state.progressPhotos = state.progressPhotos.slice(0, 6);
+          saveState(); render(); showToast('Foto progres disimpan secara privat.');
+        };
+        reader.readAsDataURL(file);
+      });
+
+      container.querySelectorAll('[data-del-photo]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.progressPhotos = state.progressPhotos.filter(x => x.id !== btn.dataset.delPhoto);
+          saveState(); render();
+        });
+      });
+
+      // Render Charts
+      if (window.Chart) {
+        const wCtx = document.getElementById('weightChart');
+        const wLabels = sortedWeights.map(w => w.date.slice(5));
+        const wValues = sortedWeights.map(w => w.weightKg);
+        weightChartInstance = new Chart(wCtx, {
+          type: 'line',
+          data: {
+            labels: wLabels.length ? wLabels : ['Hari ini'],
+            datasets: [{
+              label: 'Berat (kg)',
+              data: wValues.length ? wValues : [state.profile.weightKg],
+              borderColor: '#0f6b60',
+              backgroundColor: 'rgba(15, 107, 96, 0.12)',
+              fill: true,
+              tension: 0.3,
+              pointRadius: 4,
+              pointBackgroundColor: '#0f6b60'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 } } },
+              x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+            }
+          }
+        });
+
+        const cCtx = document.getElementById('calorieChart');
+        const cLabels = days.map(d => d.slice(5));
+        const cValues = days.map(d => {
+          const has = (state.foodLogs[d] || []).length > 0;
+          return has ? Math.round(getDayTotals(d).kcal) : null;
+        });
+        calorieChartInstance = new Chart(cCtx, {
+          type: 'bar',
+          data: {
+            labels: cLabels,
+            datasets: [{
+              label: 'Kalori (kkal)',
+              data: cValues,
+              backgroundColor: cValues.map(v => v === null ? '#e2e8f0' : (v > calcTargets().kcal ? '#f59e0b' : '#16877a')),
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: ctx => ctx.raw === null ? 'Data belum tersedia' : `${ctx.raw} kkal`
+                }
+              }
+            },
+            scales: {
+              y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 } } },
+              x: { grid: { display: false }, ticks: { font: { size: 10 }, maxTicksLimit: 8 } }
+            }
+          }
+        });
+      }
+    }
+
+    // ==================== VIEW 4: PROFIL & KENDALI ====================
+    function renderProfile(container) {
+      const target = calcTargets();
+      const today = getTodayStr();
+      const goalLabel = { turun: 'Turun berat badan', jaga: 'Menjaga berat badan', naik: 'Naik berat badan' }[state.profile.goal] || 'Menjaga berat badan';
+      const actLabel = { duduk: 'Lebih banyak duduk', ringan: 'Aktivitas ringan', sedang: 'Cukup aktif', aktif: 'Sangat aktif' }[state.profile.activity] || 'Aktivitas ringan';
+
+      container.innerHTML = `
+        <!-- Profil & Tujuan -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">${escapeHtml(state.profile.name)}</h2>
+              <p class="text-xs text-slate-500">${goalLabel} · ${actLabel}</p>
+            </div>
+            <button id="btnEditProfile" type="button" class="px-3 py-1.5 rounded-xl bg-brand-50 text-brand-700 text-xs font-semibold">Ubah profil</button>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-slate-50 rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Berat / Target</p><p class="text-xs font-bold text-slate-800 mt-0.5">${state.profile.weightKg} → ${state.profile.targetWeightKg} kg</p></div>
+            <div class="bg-slate-50 rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Tinggi / Usia</p><p class="text-xs font-bold text-slate-800 mt-0.5">${state.profile.heightCm} cm · ${state.profile.age} th</p></div>
+            <div class="bg-slate-50 rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Target Kalori</p><p class="text-xs font-bold text-brand-700 mt-0.5">${target.kcal} kkal</p></div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <span class="text-xs text-slate-500">Dasar estimasi: BMR ~${target.bmr}, TDEE ~${target.tdee} kkal</span>
+            <button id="btnRedoOnboarding" type="button" class="text-xs font-semibold text-brand-600 hover:underline">Ulangi Setup</button>
+          </div>
+        </section>
+
+        <!-- Pengingat & Kebiasaan (PDF hal. 8) -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Pengingat & kebiasaan</h3>
+            <p class="text-xs text-slate-500">Opsional dengan bahasa netral. Jam tenang: ${state.reminders.quietStart}–${state.reminders.quietEnd}.</p>
+          </div>
+          <div class="space-y-2">
+            ${['meals', 'water', 'activity', 'weight', 'weekly'].map(k => {
+              const r = state.reminders[k];
+              return `
+                <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">
+                  <div class="flex items-center gap-2">
+                    <input data-rem-toggle="${k}" type="checkbox" ${r.on ? 'checked' : ''} class="w-4 h-4 accent-brand-600 rounded" />
+                    <span class="text-xs font-medium text-slate-800">${escapeHtml(r.label)}</span>
+                  </div>
+                  <input data-rem-time="${k}" type="time" value="${r.time}" class="text-xs border border-slate-200 rounded-lg px-2 py-1 text-slate-700" />
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 space-y-2">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-bold text-slate-700">Kebiasaan pribadi hari ini</p>
+              <button id="btnAddHabit" type="button" class="text-xs font-semibold text-brand-600">+ Tambah</button>
+            </div>
+            ${state.habits.map(h => {
+              const done = h.completedDates.includes(today);
+              return `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50">
+                  <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+                    <input data-habit-check="${h.id}" type="checkbox" ${done ? 'checked' : ''} class="w-4 h-4 accent-brand-600 rounded" />
+                    <span class="text-xs ${done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}">${escapeHtml(h.title)}</span>
+                  </label>
+                  <button data-habit-del="${h.id}" type="button" class="text-slate-400 hover:text-rose-500"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
+        <!-- Edukasi Singkat (PDF hal. 9) -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-2.5">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Edukasi nutrisi singkat</h3>
+            <p class="text-[11px] text-slate-500">Informasi edukasi umum, terpisah dari konsultasi personal ahli gizi.</p>
+          </div>
+          <div class="space-y-2">
+            ${ARTICLES.map(a => `
+              <button data-open-article="${a.id}" type="button" class="w-full text-left p-3 rounded-xl bg-slate-50 hover:bg-brand-50/70 transition flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-[10px] font-semibold text-brand-700">${a.tag}</span>
+                  <p class="text-xs font-semibold text-slate-800 mt-0.5">${escapeHtml(a.title)}</p>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+              </button>
+            `).join('')}
+          </div>
+        </section>
+
+        <!-- Integrasi Perangkat & Izin Data (PDF hal. 8) -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-2.5">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Integrasi perangkat & izin data</h3>
+            <p class="text-[11px] text-slate-500">Pada mode Web App iPhone, kamu bisa mengatur jenis data yang ingin dicatat dan mencabutnya kapan saja.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            ${[['steps', 'Langkah harian'], ['workout', 'Latihan'], ['weight', 'Berat badan'], ['sleep', 'Tidur']].map(([k, lbl]) => `
+              <label class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 text-xs cursor-pointer">
+                <span class="font-medium text-slate-700">${lbl}</span>
+                <input data-perm="${k}" type="checkbox" ${state.devicePermissions[k] ? 'checked' : ''} class="w-4 h-4 accent-brand-600 rounded" />
+              </label>
+            `).join('')}
+          </div>
+        </section>
+
+        <!-- Status AI Foto Makanan (Terintegrasi Server Vercel) -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200/70 flex items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">AI Deteksi Foto Makanan</h3>
+            <p class="text-[11px] text-slate-500">Terintegrasi permanen lewat server pribadimu di Vercel.</p>
+          </div>
+          <span class="shrink-0 text-[10px] px-2.5 py-1 rounded-full font-semibold bg-brand-50 text-brand-700">Aktif</span>
+        </section>
+
+        <!-- Privasi & Pengelolaan Data (PDF hal. 9) -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200/70 space-y-2.5">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Privasi & pengelolaan data</h3>
+            <p class="text-[11px] text-slate-500">Semua data Dayfit tersimpan lokal di browser perangkat ini.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnExportJson" type="button" class="py-2.5 px-3 rounded-xl bg-brand-50 text-brand-700 text-xs font-semibold hover:bg-brand-100">Ekspor Data (JSON)</button>
+            <label class="py-2.5 px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200 text-center cursor-pointer">
+              Impor Backup
+              <input id="inputImportJson" type="file" accept="application/json" class="hidden" />
+            </label>
+          </div>
+          <button id="btnResetAllData" type="button" class="w-full py-2.5 px-3 rounded-xl border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-50">Hapus seluruh data lokal</button>
+        </section>
+      `;
+
+      document.getElementById('btnEditProfile').addEventListener('click', openEditProfileModal);
+      document.getElementById('btnRedoOnboarding').addEventListener('click', () => openOnboardingModal(1));
+      document.getElementById('btnAddHabit').addEventListener('click', openAddHabitModal);
+
+      container.querySelectorAll('[data-rem-toggle]').forEach(cb => {
+        cb.addEventListener('change', () => { state.reminders[cb.dataset.remToggle].on = cb.checked; saveState(); showToast('Pengingat diperbarui.'); });
+      });
+      container.querySelectorAll('[data-rem-time]').forEach(inp => {
+        inp.addEventListener('change', () => { state.reminders[inp.dataset.remTime].time = inp.value; saveState(); });
+      });
+      container.querySelectorAll('[data-habit-check]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const h = state.habits.find(x => x.id === cb.dataset.habitCheck);
+          if (!h) return;
+          if (cb.checked && !h.completedDates.includes(today)) h.completedDates.push(today);
+          if (!cb.checked) h.completedDates = h.completedDates.filter(d => d !== today);
+          saveState(); render();
+        });
+      });
+      container.querySelectorAll('[data-habit-del]').forEach(btn => {
+        btn.addEventListener('click', () => { state.habits = state.habits.filter(x => x.id !== btn.dataset.habitDel); saveState(); render(); });
+      });
+      container.querySelectorAll('[data-open-article]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const a = ARTICLES.find(x => x.id === btn.dataset.openArticle);
+          if (a) openArticleModal(a);
+        });
+      });
+      container.querySelectorAll('[data-perm]').forEach(cb => {
+        cb.addEventListener('change', () => { state.devicePermissions[cb.dataset.perm] = cb.checked; saveState(); showToast('Pengaturan izin disimpan.'); });
+      });
+
+
+
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `dayfit-backup-${getTodayStr()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup JSON berhasil diunduh.');
+      });
+
+      document.getElementById('inputImportJson').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(reader.result);
+            if (!data || !data.profile) throw new Error('Invalid');
+            state = { ...defaultState(), ...data };
+            saveState(); render();
+            showToast('Data backup berhasil dipulihkan.');
+          } catch (err) {
+            showToast('File backup tidak valid.');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('btnResetAllData').addEventListener('click', () => {
+        openModal(`
+          <div class="p-5 space-y-4">
+            <h3 class="text-base font-bold text-slate-900">Hapus seluruh data Dayfit?</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">Semua catatan makan, minum air, progres berat, dan pengaturan profil di perangkat ini akan dihapus dan kembali ke awal.</p>
+            <div class="flex gap-2">
+              <button id="mCancelReset" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700">Batal</button>
+              <button id="mConfirmReset" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-semibold">Ya, hapus semua</button>
+            </div>
+          </div>
+        `, (panel) => {
+          panel.querySelector('#mCancelReset').addEventListener('click', closeModal);
+          panel.querySelector('#mConfirmReset').addEventListener('click', () => {
+            state = defaultState();
+            saveState(); closeModal(); render();
+            showToast('Semua data lokal telah dihapus.');
+          });
+        });
+      });
+    }
+
+    // ==================== MODAL: ONBOARDING 6 LANGKAH (PDF hal. 3) ====================
+    function openOnboardingModal(step = 1, draft = null) {
+      const d = draft || { ...state.profile };
+      let content = '';
+      if (step === 1) {
+        content = `
+          <p class="text-xs font-semibold text-brand-700">Langkah 1 dari 6</p>
+          <h3 class="text-lg font-bold text-slate-900 mt-1">Apa tujuan utamamu saat ini?</h3>
+          <p class="text-xs text-slate-500 mt-1">Pilih yang paling dekat dengan fokusmu sekarang.</p>
+          <div class="mt-4 space-y-2.5">
+            ${[
+              ['turun', 'Turun berat badan', 'Defisit kalori bertahap dan nyaman dijalani'],
+              ['jaga', 'Menjaga berat badan', 'Pola makan seimbang untuk menjaga kondisi saat ini'],
+              ['naik', 'Naik berat badan', 'Surplus kalori sehat untuk menambah massa tubuh']
+            ].map(([val, title, desc]) => `
+              <button data-ob-goal="${val}" type="button" class="w-full text-left p-3.5 rounded-2xl border-2 transition ${d.goal === val ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:bg-slate-50'}">
+                <p class="text-sm font-bold text-slate-900">${title}</p>
+                <p class="text-xs text-slate-500 mt-0.5">${desc}</p>
+              </button>
+            `).join('')}
+          </div>
+        `;
+      } else if (step === 2) {
+        content = `
+          <p class="text-xs font-semibold text-brand-700">Langkah 2 dari 6</p>
+          <h3 class="text-lg font-bold text-slate-900 mt-1">Isi data dasar</h3>
+          <p class="text-xs text-slate-500 mt-1">Dipakai untuk menghitung estimasi kebutuhan kalori harianmu.</p>
+          <div class="mt-4 space-y-3">
+            <div>
+              <label class="text-xs font-medium text-slate-700">Nama panggilan</label>
+              <input id="obName" type="text" value="${escapeHtml(d.name)}" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="text-xs font-medium text-slate-700">Jenis kelamin</label>
+                <select id="obGender" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                  <option value="pria" ${d.gender === 'pria' ? 'selected' : ''}>Pria</option>
+                  <option value="wanita" ${d.gender === 'wanita' ? 'selected' : ''}>Wanita</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs font-medium text-slate-700">Usia (tahun)</label>
+                <input id="obAge" type="number" min="15" max="90" value="${d.age}" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="text-xs font-medium text-slate-700">Tinggi (cm)</label>
+                <input id="obHeight" type="number" min="120" max="230" value="${d.heightCm}" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <label class="text-xs font-medium text-slate-700">Berat (kg)</label>
+                <input id="obWeight" type="number" step="0.1" min="30" max="250" value="${d.weightKg}" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <label class="text-xs font-medium text-slate-700">Target (kg)</label>
+                <input id="obTargetW" type="number" step="0.1" min="30" max="250" value="${d.targetWeightKg}" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (step === 3) {
+        content = `
+          <p class="text-xs font-semibold text-brand-700">Langkah 3 dari 6</p>
+          <h3 class="text-lg font-bold text-slate-900 mt-1">Seberapa aktif harimu?</h3>
+          <p class="text-xs text-slate-500 mt-1">Pilih aktivitas yang paling menggambarkan rutinitasmu.</p>
+          <div class="mt-4 space-y-2">
+            ${[
+              ['duduk', 'Lebih banyak duduk', 'Kerja meja / jarang olahraga'],
+              ['ringan', 'Aktivitas ringan', 'Sering berjalan santai atau olahraga 1–2x/minggu'],
+              ['sedang', 'Cukup aktif', 'Banyak bergerak atau olahraga 3–4x/minggu'],
+              ['aktif', 'Sangat aktif', 'Latihan intens rutin 5–6x/minggu atau kerja fisik']
+            ].map(([val, title, desc]) => `
+              <button data-ob-act="${val}" type="button" class="w-full text-left p-3 rounded-2xl border-2 transition ${d.activity === val ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:bg-slate-50'}">
+                <p class="text-sm font-bold text-slate-900">${title}</p>
+                <p class="text-xs text-slate-500 mt-0.5">${desc}</p>
+              </button>
+            `).join('')}
+          </div>
+        `;
+      } else if (step === 4) {
+        const allergyOpts = ['Telur', 'Susu', 'Kacang', 'Ikan / Seafood', 'Gluten', 'Kedelai'];
+        content = `
+          <p class="text-xs font-semibold text-brand-700">Langkah 4 dari 6 · Opsional</p>
+          <h3 class="text-lg font-bold text-slate-900 mt-1">Alergi atau bahan yang dihindari?</h3>
+          <p class="text-xs text-slate-500 mt-1">Bisa dilewati sekarang dan diatur kapan saja di Profil.</p>
+          <div class="mt-4 flex flex-wrap gap-2">
+            ${allergyOpts.map(al => {
+              const on = (d.allergies || []).includes(al);
+              return `<button data-ob-allergy="${al}" type="button" class="px-3.5 py-2 rounded-full text-xs font-semibold border ${on ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-700 border-slate-200'}">${al}</button>`;
+            }).join('')}
+          </div>
+        `;
+      } else if (step === 5) {
+        const est = calcTargets({ ...d, customKcal: null });
+        content = `
+          <p class="text-xs font-semibold text-brand-700">Langkah 5 dari 6</p>
+          <h3 class="text-lg font-bold text-slate-900 mt-1">Estimasi rencana awalmu</h3>
+          <p class="text-xs text-slate-500 mt-1">Angka ini adalah estimasi awal dan bisa kamu sesuaikan kapan saja.</p>
+          <div class="mt-4 bg-brand-50 rounded-2xl p-4 text-center">
+            <span class="text-[11px] font-semibold text-brand-700 uppercase">Estimasi target harian</span>
+            <p class="text-3xl font-bold text-brand-800 mt-1">${est.kcal} kkal</p>
+            <div class="mt-3 grid grid-cols-3 gap-2 text-xs">
+              <div class="bg-white rounded-xl py-2"><p class="text-slate-500">Protein</p><strong>${est.protein}g</strong></div>
+              <div class="bg-white rounded-xl py-2"><p class="text-slate-500">Karbo</p><strong>${est.carbs}g</strong></div>
+              <div class="bg-white rounded-xl py-2"><p class="text-slate-500">Lemak</p><strong>${est.fat}g</strong></div>
+            </div>
+          </div>
+          <div class="mt-3">
+            <label class="text-xs font-medium text-slate-700">Atau ubah target kalori manual (opsional)</label>
+            <input id="obCustomKcal" type="number" placeholder="${est.kcal}" value="${d.customKcal || ''}" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        `;
+      } else {
+        content = `
+          <p class="text-xs font-semibold text-brand-700">Langkah 6 dari 6</p>
+          <h3 class="text-lg font-bold text-slate-900 mt-1">Siap mulai di Dayfit!</h3>
+          <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Langkah pertama paling mudah: catat satu makanan atau minumanmu hari ini agar ringkasan langsung terlihat.</p>
+          <div class="mt-4 p-3.5 rounded-2xl bg-slate-50 text-xs text-slate-600 space-y-1">
+            <p>• Gunakan tombol <strong>+ Catat</strong> di bawah kapan saja.</p>
+            <p>• Buka tab <strong>Rencana</strong> untuk inspirasi menu & daftar belanja.</p>
+          </div>
+        `;
+      }
+
+      openModal(`
+        <div class="p-5 overflow-y-auto">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden mr-3">
+              <div class="h-full bg-brand-600 rounded-full transition-all" style="width:${Math.round((step / 6) * 100)}%"></div>
+            </div>
+            <button id="obClose" type="button" class="text-xs text-slate-500 hover:text-slate-800">Tutup</button>
+          </div>
+          ${content}
+          <div class="mt-6 flex gap-2">
+            ${step > 1 ? '<button id="obBack" type="button" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700">Kembali</button>' : ''}
+            ${step === 4 ? '<button id="obSkip" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700">Lewati</button>' : ''}
+            <button id="obNext" type="button" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700">
+              ${step === 6 ? 'Catat makanan pertama' : 'Lanjutkan'}
+            </button>
+          </div>
+        </div>
+      `, (panel) => {
+        panel.querySelector('#obClose').addEventListener('click', closeModal);
+        const backBtn = panel.querySelector('#obBack');
+        if (backBtn) backBtn.addEventListener('click', () => openOnboardingModal(step - 1, d));
+        const skipBtn = panel.querySelector('#obSkip');
+        if (skipBtn) skipBtn.addEventListener('click', () => openOnboardingModal(5, d));
+
+        panel.querySelectorAll('[data-ob-goal]').forEach(b => {
+          b.addEventListener('click', () => { d.goal = b.dataset.obGoal; openOnboardingModal(1, d); });
+        });
+        panel.querySelectorAll('[data-ob-act]').forEach(b => {
+          b.addEventListener('click', () => { d.activity = b.dataset.obAct; openOnboardingModal(3, d); });
+        });
+        panel.querySelectorAll('[data-ob-allergy]').forEach(b => {
+          b.addEventListener('click', () => {
+            const al = b.dataset.obAllergy;
+            d.allergies = d.allergies || [];
+            if (d.allergies.includes(al)) d.allergies = d.allergies.filter(x => x !== al);
+            else d.allergies.push(al);
+            openOnboardingModal(4, d);
+          });
+        });
+
+        panel.querySelector('#obNext').addEventListener('click', () => {
+          if (step === 2) {
+            d.name = (panel.querySelector('#obName').value || 'Kamu').trim();
+            d.gender = panel.querySelector('#obGender').value;
+            d.age = Math.max(15, Number(panel.querySelector('#obAge').value) || 27);
+            d.heightCm = Math.max(120, Number(panel.querySelector('#obHeight').value) || 170);
+            d.weightKg = Math.max(30, Number(panel.querySelector('#obWeight').value) || 70);
+            d.targetWeightKg = Math.max(30, Number(panel.querySelector('#obTargetW').value) || 65);
+          }
+          if (step === 5) {
+            const cVal = Number(panel.querySelector('#obCustomKcal').value);
+            d.customKcal = cVal >= 1000 ? cVal : null;
+          }
+          if (step < 6) {
+            openOnboardingModal(step + 1, d);
+          } else {
+            state.profile = { ...state.profile, ...d };
+            state.onboardingCompleted = true;
+            // Update baseline weight if only 1 entry
+            const today = getTodayStr();
+            const existingToday = state.weightLogs.find(w => w.date === today);
+            if (existingToday) existingToday.weightKg = d.weightKg;
+            else state.weightLogs.push({ date: today, weightKg: d.weightKg, waistCm: null });
+            saveState();
+            closeModal();
+            render();
+            openFoodLogModal('sarapan', 'search');
+          }
+        });
+      });
+    }
+
+    // ==================== MODAL: CATAT MAKAN (CARI, FAVORIT/SALIN, SCAN/FOTO, MANUAL) ====================
+    function openFoodLogModal(defaultMeal = 'sarapan', activeSubTab = 'search') {
+      let selectedMeal = defaultMeal;
+      let subTab = activeSubTab;
+      let searchQuery = '';
+      let selectedFood = null;
+      let qtyVal = 1;
+      let photoPreview = null;
+      let photoBase64 = null;
+      let photoMime = 'image/jpeg';
+      let aiStatus = 'idle'; // idle | loading | done | error
+      let aiError = '';
+      let aiResult = null;
+      let barcodeLoading = false;
+
+      function renderSheet(panel) {
+        const allFoods = getAllFoods();
+        const filtered = allFoods.filter(f => {
+          const q = searchQuery.trim().toLowerCase();
+          if (!q) return true;
+          return f.name.toLowerCase().includes(q) || (f.brand || '').toLowerCase().includes(q);
+        });
+
+        // Makanan terakhir dari semua log
+        const recentIds = [];
+        Object.values(state.foodLogs).flat().reverse().forEach(x => {
+          if (x.foodId && !recentIds.includes(x.foodId)) recentIds.push(x.foodId);
+        });
+        const recentFoods = recentIds.slice(0, 6).map(id => allFoods.find(f => f.id === id)).filter(Boolean);
+        const favFoods = state.favoriteFoodIds.map(id => allFoods.find(f => f.id === id)).filter(Boolean);
+
+        // Jika sudah memilih makanan -> Step 3: Cek makanan & porsi (PDF hal. 4)
+        if (selectedFood) {
+          const mult = Number(qtyVal) || 1;
+          panel.innerHTML = `
+            <div class="p-5 overflow-y-auto space-y-4">
+              <div class="flex items-center justify-between">
+                <button id="flBackToList" type="button" class="text-xs font-semibold text-brand-600 flex items-center gap-1"><i data-lucide="arrow-left" class="w-4 h-4"></i> Ganti makanan</button>
+                <button id="flClose" type="button" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-bold text-slate-900">${escapeHtml(selectedFood.name)}</h3>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${selectedFood.verified ? 'bg-brand-50 text-brand-700' : 'bg-amber-50 text-amber-800'}">${selectedFood.verified ? 'Terverifikasi' : 'Buatan sendiri'}</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(selectedFood.brand || 'Database lokal')} · 1 ${escapeHtml(selectedFood.unit)} (~${selectedFood.grams || 100}g)</p>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="text-xs font-medium text-slate-600">Waktu makan</label>
+                  <select id="flMealSelect" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                    ${Object.keys(MEAL_LABELS).map(k => `<option value="${k}" ${selectedMeal === k ? 'selected' : ''}>${MEAL_LABELS[k].label}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="text-xs font-medium text-slate-600">Jumlah (${escapeHtml(selectedFood.unit)})</label>
+                  <input id="flQtyInput" type="number" step="0.5" min="0.25" max="20" value="${qtyVal}" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold" />
+                </div>
+              </div>
+              <div class="flex gap-1.5">
+                ${[0.5, 1, 1.5, 2].map(v => `<button data-quick-qty="${v}" type="button" class="flex-1 py-1.5 rounded-lg text-xs font-semibold border ${Number(qtyVal) === v ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 text-slate-700 border-slate-200'}">${v} ${escapeHtml(selectedFood.unit)}</button>`).join('')}
+              </div>
+              <div class="bg-brand-50 rounded-2xl p-4 grid grid-cols-4 gap-2 text-center">
+                <div><p class="text-[11px] text-slate-500">Kalori</p><p class="text-sm font-bold text-brand-800">${Math.round(selectedFood.kcal * mult)}</p></div>
+                <div><p class="text-[11px] text-slate-500">Protein</p><p class="text-sm font-bold text-slate-800">${(selectedFood.protein * mult).toFixed(1)}g</p></div>
+                <div><p class="text-[11px] text-slate-500">Karbo</p><p class="text-sm font-bold text-slate-800">${(selectedFood.carbs * mult).toFixed(1)}g</p></div>
+                <div><p class="text-[11px] text-slate-500">Lemak</p><p class="text-sm font-bold text-slate-800">${(selectedFood.fat * mult).toFixed(1)}g</p></div>
+              </div>
+              <button id="flSaveEntry" type="button" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm">Simpan ke ${MEAL_LABELS[selectedMeal].label}</button>
+            </div>
+          `;
+          if (window.lucide) lucide.createIcons();
+          panel.querySelector('#flClose').addEventListener('click', closeModal);
+          panel.querySelector('#flBackToList').addEventListener('click', () => { selectedFood = null; renderSheet(panel); });
+          panel.querySelector('#flMealSelect').addEventListener('change', (e) => { selectedMeal = e.target.value; renderSheet(panel); });
+          panel.querySelector('#flQtyInput').addEventListener('input', (e) => {
+            const v = parseFloat(e.target.value);
+            if (v > 0) { qtyVal = v; renderSheet(panel); }
+          });
+          panel.querySelectorAll('[data-quick-qty]').forEach(b => {
+            b.addEventListener('click', () => { qtyVal = parseFloat(b.dataset.quickQty); renderSheet(panel); });
+          });
+          panel.querySelector('#flSaveEntry').addEventListener('click', () => {
+            const m = Number(qtyVal) || 1;
+            addFoodEntry({
+              mealType: selectedMeal,
+              foodId: selectedFood.id,
+              name: selectedFood.name,
+              qty: m,
+              unit: selectedFood.unit,
+              kcal: Math.round(selectedFood.kcal * m),
+              protein: Number((selectedFood.protein * m).toFixed(1)),
+              carbs: Number((selectedFood.carbs * m).toFixed(1)),
+              fat: Number((selectedFood.fat * m).toFixed(1)),
+              source: selectedFood.verified ? 'Database' : 'Manual'
+            });
+            closeModal();
+          });
+          return;
+        }
+
+        // Main Sheet: Pilih waktu makan + cara input
+        let tabBody = '';
+        if (subTab === 'search') {
+          tabBody = `
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+              <input id="flSearchInput" type="text" value="${escapeHtml(searchQuery)}" placeholder="Cari nasi uduk, tempe goreng, susu..." class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-brand-500" />
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-500">${filtered.length} makanan lokal & kemasan</span>
+              <button id="flOpenCustomFood" type="button" class="font-semibold text-brand-600 hover:underline">+ Tambah makanan sendiri</button>
+            </div>
+            <div class="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
+              ${filtered.map(f => {
+                const isFav = state.favoriteFoodIds.includes(f.id);
+                return `
+                  <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200/80 hover:border-brand-400 bg-white">
+                    <button data-pick-food="${f.id}" type="button" class="flex-1 text-left min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <p class="text-sm font-medium text-slate-800 truncate">${escapeHtml(f.name)}</p>
+                        ${!f.verified ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold shrink-0">Sendiri</span>' : ''}
+                      </div>
+                      <p class="text-[11px] text-slate-500">${f.kcal} kkal / 1 ${escapeHtml(f.unit)} · P ${f.protein}g</p>
+                    </button>
+                    <button data-toggle-fav="${f.id}" type="button" aria-label="Favorit" class="p-1.5 rounded-lg ${isFav ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400'}">
+                      <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-amber-400' : ''}"></i>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        } else if (subTab === 'quick') {
+          const yesterday = shiftDateStr(state.selectedDate, -1);
+          const yestMeal = (state.foodLogs[yesterday] || []).filter(x => x.mealType === selectedMeal);
+          tabBody = `
+            <div class="space-y-3 max-h-72 overflow-y-auto">
+              <button id="flCopyYesterday" type="button" class="w-full p-3 rounded-xl bg-brand-50 border border-brand-200 text-left flex items-center justify-between">
+                <div>
+                  <p class="text-xs font-bold text-brand-800">Salin ${MEAL_LABELS[selectedMeal].label.toLowerCase()} kemarin</p>
+                  <p class="text-[11px] text-brand-700">${yestMeal.length > 0 ? `${yestMeal.length} item tersedia untuk disalin` : 'Belum ada catatan kemarin di waktu ini'}</p>
+                </div>
+                <i data-lucide="copy" class="w-4 h-4 text-brand-600"></i>
+              </button>
+
+              <div>
+                <p class="text-xs font-bold text-slate-700 mb-1.5">Menu saya (kombinasi cepat)</p>
+                ${state.myMenus.map(m => `
+                  <button data-log-mymenu="${m.id}" type="button" class="w-full p-3 rounded-xl border border-slate-200 text-left hover:bg-slate-50 mb-1.5 flex items-center justify-between">
+                    <div>
+                      <p class="text-xs font-semibold text-slate-800">${escapeHtml(m.name)}</p>
+                      <p class="text-[11px] text-slate-500">${m.items.length} item makanan</p>
+                    </div>
+                    <span class="text-xs font-semibold text-brand-600">+ Pakai</span>
+                  </button>
+                `).join('')}
+              </div>
+
+              ${recentFoods.length > 0 ? `
+                <div>
+                  <p class="text-xs font-bold text-slate-700 mb-1.5">Terakhir dicatat</p>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${recentFoods.map(f => `<button data-pick-food="${f.id}" type="button" class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-brand-50 text-xs font-medium text-slate-700">${escapeHtml(f.name)}</button>`).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              <div>
+                <p class="text-xs font-bold text-slate-700 mb-1.5">Favorit</p>
+                <div class="space-y-1.5">
+                  ${favFoods.map(f => `
+                    <button data-pick-food="${f.id}" type="button" class="w-full p-2.5 rounded-xl border border-slate-200 text-left flex justify-between items-center hover:bg-slate-50">
+                      <span class="text-xs font-medium text-slate-800">${escapeHtml(f.name)}</span>
+                      <span class="text-[11px] text-slate-500">${f.kcal} kkal/${escapeHtml(f.unit)}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (subTab === 'scan') {
+          const hasKey = true;
+          tabBody = `
+            <div class="space-y-3 max-h-[60dvh] overflow-y-auto pr-0.5">
+              <!-- Alur 1: Foto Makanan dengan AI Vision (Terintegrasi Vercel) -->
+              <div class="p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <i data-lucide="camera" class="w-4 h-4 text-brand-600"></i>
+                    <h4 class="text-xs font-bold text-slate-800">Deteksi Foto Makanan (AI)</h4>
+                  </div>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-brand-50 text-brand-700">AI Aktif</span>
+                </div>
+
+                <label class="block w-full py-3.5 px-3 rounded-xl border-2 border-dashed border-brand-300 bg-brand-50/40 hover:bg-brand-50 text-center text-xs font-semibold text-brand-800 cursor-pointer">
+                  ${photoPreview ? 'Ganti foto makanan' : 'Ambil foto kamera / unggah dari galeri'}
+                  <input id="flPhotoInput" type="file" accept="image/*" capture="environment" class="hidden" />
+                </label>
+
+                ${photoPreview ? `
+                  <div class="space-y-2.5">
+                    <img src="${photoPreview}" alt="Pratinjau foto makanan" class="w-full h-36 object-cover rounded-xl border border-slate-200" />
+
+                    ${aiStatus === 'loading' ? `
+                      <div class="p-3 rounded-xl bg-brand-50 text-brand-800 text-xs flex items-center gap-2.5">
+                        <div class="w-4 h-4 border-2 border-brand-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+                        <span>Menganalisis objek makanan & kandungan gizi dari foto...</span>
+                      </div>
+                    ` : ''}
+
+                    ${aiStatus === 'error' ? `
+                      <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-2">
+                        <p>${escapeHtml(aiError)}</p>
+                        <div class="flex gap-2">
+                          <button id="flRetryAi" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-semibold">Coba analisis lagi</button>
+                          <button id="flFallbackManualErr" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 font-semibold">Input manual</button>
+                        </div>
+                      </div>
+                    ` : ''}
+
+                    ${aiStatus === 'done' && aiResult ? `
+                      <div class="p-3 rounded-xl bg-brand-50/80 border border-brand-200 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="text-[10px] font-bold uppercase tracking-wide text-brand-700">Hasil Deteksi AI · Perkiraan</span>
+                          <span class="text-[10px] px-2 py-0.5 rounded-full bg-white text-slate-700 font-medium">Keyakinan: ${escapeHtml(aiResult.confidence)}</span>
+                        </div>
+                        ${aiResult.components ? `<p class="text-[11px] text-slate-600"><strong>Terdeteksi:</strong> ${escapeHtml(aiResult.components)}</p>` : ''}
+                        <div class="space-y-2">
+                          <div>
+                            <label class="text-[10px] font-medium text-slate-600">Nama makanan (bisa dikoreksi)</label>
+                            <input id="aiName" type="text" value="${escapeHtml(aiResult.name)}" class="mt-0.5 w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-900" />
+                          </div>
+                          <div class="grid grid-cols-3 gap-1.5">
+                            <div>
+                              <label class="text-[10px] text-slate-600">Jumlah</label>
+                              <input id="aiQty" type="number" step="0.5" min="0.25" value="1" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold" />
+                            </div>
+                            <div>
+                              <label class="text-[10px] text-slate-600">Satuan</label>
+                              <input id="aiUnit" type="text" value="${escapeHtml(aiResult.unit)}" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+                            </div>
+                            <div>
+                              <label class="text-[10px] text-slate-600">Est. Berat (g)</label>
+                              <input id="aiGrams" type="number" value="${aiResult.grams}" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+                            </div>
+                          </div>
+                          <div class="grid grid-cols-4 gap-1.5">
+                            <div>
+                              <label class="text-[10px] text-slate-600">Kalori</label>
+                              <input id="aiKcal" type="number" value="${aiResult.kcal}" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-brand-800" />
+                            </div>
+                            <div>
+                              <label class="text-[10px] text-slate-600">Protein (g)</label>
+                              <input id="aiProt" type="number" step="0.1" value="${aiResult.protein}" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold" />
+                            </div>
+                            <div>
+                              <label class="text-[10px] text-slate-600">Karbo (g)</label>
+                              <input id="aiCarb" type="number" step="0.1" value="${aiResult.carbs}" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold" />
+                            </div>
+                            <div>
+                              <label class="text-[10px] text-slate-600">Lemak (g)</label>
+                              <input id="aiFat" type="number" step="0.1" value="${aiResult.fat}" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold" />
+                            </div>
+                          </div>
+                        </div>
+                        <p class="text-[10px] text-slate-500">${escapeHtml(aiResult.note)} Cek kesesuaian porsi sebelum disimpan.</p>
+                        <button id="flSaveAiResult" type="button" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Simpan ke ${MEAL_LABELS[selectedMeal].label}</button>
+                      </div>
+                    ` : ''}
+
+                    ${aiStatus === 'idle' && !hasKey ? `
+                      <p class="text-[11px] text-amber-800 bg-amber-50 p-2 rounded-lg">Aktifkan Gemini API Key di atas lalu tekan <strong>Analisis foto</strong> untuk deteksi otomatis.</p>
+                    ` : ''}
+                    ${aiStatus === 'idle' && hasKey ? `
+                      <button id="flRunAiNow" type="button" class="w-full py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Analisis foto dengan AI</button>
+                    ` : ''}
+                  </div>
+                ` : ''}
+              </div>
+
+              <!-- Alur 2: Barcode Produk Kemasan (Database Lokal + Open Food Facts) -->
+              <div class="p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <i data-lucide="barcode" class="w-4 h-4 text-brand-600"></i>
+                    <h4 class="text-xs font-bold text-slate-800">Barcode Produk Kemasan</h4>
+                  </div>
+                  <span class="text-[10px] text-slate-500">Lokal + OpenFoodFacts</span>
+                </div>
+                <div class="flex gap-2">
+                  <input id="flBarcodeInput" type="text" placeholder="Ketik angka barcode kemasan..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+                  <button id="flFindBarcode" type="button" class="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold">${barcodeLoading ? 'Mencari...' : 'Cari'}</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="text-[10px] text-slate-500 w-full">Contoh cepat produk kemasan:</span>
+                  ${FOOD_DB.filter(f => f.barcode).slice(0, 4).map(f => `
+                    <button data-demo-barcode="${f.barcode}" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 text-[11px] text-slate-700">${escapeHtml(f.brand)}</button>
+                  `).join('')}
+                </div>
+                <button id="flFallbackManual" type="button" class="w-full py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-medium">Produk tidak ditemukan? Input manual</button>
+              </div>
+            </div>
+          `;
+        } else {
+          // Input manual makanan sendiri
+          tabBody = `
+            <div class="space-y-2.5">
+              <p class="text-xs text-slate-500">Tambahkan makanan buatan sendiri ke database pribadimu.</p>
+              <input id="cfName" type="text" placeholder="Nama makanan (mis. Nasi Goreng Rumahan)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+              <div class="grid grid-cols-2 gap-2">
+                <input id="cfUnit" type="text" value="porsi" placeholder="Satuan (piring/potong)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+                <input id="cfKcal" type="number" placeholder="Kalori (kkal)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <input id="cfProt" type="number" placeholder="Protein (g)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+                <input id="cfCarb" type="number" placeholder="Karbo (g)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+                <input id="cfFat" type="number" placeholder="Lemak (g)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+              </div>
+              <button id="cfSave" type="button" class="w-full py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan & catat ke ${MEAL_LABELS[selectedMeal].label}</button>
+            </div>
+          `;
+        }
+
+        panel.innerHTML = `
+          <div class="p-5 flex flex-col gap-3.5 overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-slate-900">Catat makan</h3>
+              <button id="flClose" type="button" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <!-- Pilihan Waktu Makan -->
+            <div class="grid grid-cols-4 gap-1.5">
+              ${Object.keys(MEAL_LABELS).map(k => `
+                <button data-fl-meal="${k}" type="button" class="py-1.5 px-1 rounded-xl text-[11px] font-semibold border ${selectedMeal === k ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}">${MEAL_LABELS[k].label}</button>
+              `).join('')}
+            </div>
+            <!-- Pilihan Cara Input -->
+            <div class="grid grid-cols-4 bg-slate-100 p-1 rounded-xl text-[11px] font-semibold">
+              <button data-fl-tab="search" type="button" class="py-1.5 rounded-lg ${subTab === 'search' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'}">Cari</button>
+              <button data-fl-tab="quick" type="button" class="py-1.5 rounded-lg ${subTab === 'quick' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'}">Cepat</button>
+              <button data-fl-tab="scan" type="button" class="py-1.5 rounded-lg ${subTab === 'scan' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'}">Scan/Foto</button>
+              <button data-fl-tab="manual" type="button" class="py-1.5 rounded-lg ${subTab === 'manual' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'}">Manual</button>
+            </div>
+            ${tabBody}
+          </div>
+        `;
+        if (window.lucide) lucide.createIcons();
+
+        panel.querySelector('#flClose').addEventListener('click', closeModal);
+        panel.querySelectorAll('[data-fl-meal]').forEach(b => b.addEventListener('click', () => { selectedMeal = b.dataset.flMeal; renderSheet(panel); }));
+        panel.querySelectorAll('[data-fl-tab]').forEach(b => b.addEventListener('click', () => { subTab = b.dataset.flTab; renderSheet(panel); }));
+
+        const sInput = panel.querySelector('#flSearchInput');
+        if (sInput) {
+          sInput.addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            renderSheet(panel);
+            const refreshed = panel.querySelector('#flSearchInput');
+            if (refreshed) { refreshed.focus(); refreshed.setSelectionRange(searchQuery.length, searchQuery.length); }
+          });
+        }
+
+        const openCustomBtn = panel.querySelector('#flOpenCustomFood');
+        if (openCustomBtn) openCustomBtn.addEventListener('click', () => { subTab = 'manual'; renderSheet(panel); });
+
+        panel.querySelectorAll('[data-pick-food]').forEach(b => {
+          b.addEventListener('click', () => {
+            selectedFood = allFoods.find(x => x.id === b.dataset.pickFood);
+            qtyVal = 1;
+            renderSheet(panel);
+          });
+        });
+
+        panel.querySelectorAll('[data-toggle-fav]').forEach(b => {
+          b.addEventListener('click', () => {
+            const id = b.dataset.toggleFav;
+            if (state.favoriteFoodIds.includes(id)) state.favoriteFoodIds = state.favoriteFoodIds.filter(x => x !== id);
+            else state.favoriteFoodIds.push(id);
+            saveState(); renderSheet(panel);
+          });
+        });
+
+        const copyBtn = panel.querySelector('#flCopyYesterday');
+        if (copyBtn) {
+          copyBtn.addEventListener('click', () => {
+            const yest = shiftDateStr(state.selectedDate, -1);
+            const items = (state.foodLogs[yest] || []).filter(x => x.mealType === selectedMeal);
+            if (!items.length) { showToast('Belum ada catatan kemarin di waktu makan ini.'); return; }
+            if (!state.foodLogs[state.selectedDate]) state.foodLogs[state.selectedDate] = [];
+            const addedIds = [];
+            items.forEach(it => {
+              const nid = uid('fl');
+              addedIds.push(nid);
+              state.foodLogs[state.selectedDate].push({ ...it, id: nid, time: nowTimeStr() });
+            });
+            saveState(); closeModal(); render();
+            showToast(`${items.length} item disalin dari kemarin.`, () => {
+              state.foodLogs[state.selectedDate] = (state.foodLogs[state.selectedDate] || []).filter(x => !addedIds.includes(x.id));
+              saveState(); render();
+            });
+          });
+        }
+
+        panel.querySelectorAll('[data-log-mymenu]').forEach(b => {
+          b.addEventListener('click', () => {
+            const menu = state.myMenus.find(m => m.id === b.dataset.logMymenu);
+            if (!menu) return;
+            if (!state.foodLogs[state.selectedDate]) state.foodLogs[state.selectedDate] = [];
+            const addedIds = [];
+            menu.items.forEach(mi => {
+              const f = allFoods.find(x => x.id === mi.foodId);
+              if (!f) return;
+              const nid = uid('fl');
+              addedIds.push(nid);
+              state.foodLogs[state.selectedDate].push({
+                id: nid, mealType: selectedMeal, foodId: f.id, name: f.name, qty: mi.qty, unit: f.unit,
+                kcal: Math.round(f.kcal * mi.qty), protein: Number((f.protein * mi.qty).toFixed(1)),
+                carbs: Number((f.carbs * mi.qty).toFixed(1)), fat: Number((f.fat * mi.qty).toFixed(1)),
+                time: nowTimeStr(), source: 'Menu saya'
+              });
+            });
+            saveState(); closeModal(); render();
+            showToast(`${menu.name} dicatat.`, () => {
+              state.foodLogs[state.selectedDate] = (state.foodLogs[state.selectedDate] || []).filter(x => !addedIds.includes(x.id));
+              saveState(); render();
+            });
+          });
+        });
+
+        async function runPhotoAnalysis() {
+          if (!photoBase64) return;
+          aiStatus = 'loading';
+          aiError = '';
+          aiResult = null;
+          renderSheet(panel);
+          try {
+            const res = await analyzeFoodPhotoWithGemini(photoBase64, photoMime);
+            aiResult = res;
+            aiStatus = 'done';
+            renderSheet(panel);
+          } catch (err) {
+            aiStatus = 'error';
+            aiError = err && err.message ? err.message : 'Gagal menganalisis foto makanan.';
+            renderSheet(panel);
+          }
+        }
+
+        const saveQuickKeyBtn = panel.querySelector('#flSaveQuickKey');
+        if (saveQuickKeyBtn) {
+          saveQuickKeyBtn.addEventListener('click', () => {
+            const val = (panel.querySelector('#flQuickApiKey').value || '').trim();
+            if (!val) { showToast('Tempel Gemini API Key terlebih dahulu.'); return; }
+            state.geminiApiKey = val;
+            saveState();
+            showToast('Gemini AI Foto Makanan aktif!');
+            if (photoBase64) runPhotoAnalysis();
+            else renderSheet(panel);
+          });
+        }
+
+        const runAiNowBtn = panel.querySelector('#flRunAiNow');
+        if (runAiNowBtn) runAiNowBtn.addEventListener('click', runPhotoAnalysis);
+
+        const retryAiBtn = panel.querySelector('#flRetryAi');
+        if (retryAiBtn) retryAiBtn.addEventListener('click', runPhotoAnalysis);
+
+        const fbManualErr = panel.querySelector('#flFallbackManualErr');
+        if (fbManualErr) fbManualErr.addEventListener('click', () => { subTab = 'manual'; renderSheet(panel); });
+
+        const saveAiBtn = panel.querySelector('#flSaveAiResult');
+        if (saveAiBtn) {
+          saveAiBtn.addEventListener('click', () => {
+            const name = (panel.querySelector('#aiName').value || 'Makanan Foto').trim();
+            const qty = Math.max(0.25, parseFloat(panel.querySelector('#aiQty').value) || 1);
+            const unit = (panel.querySelector('#aiUnit').value || 'porsi').trim();
+            const grams = Math.max(10, Number(panel.querySelector('#aiGrams').value) || 150);
+            const kcal = Math.max(0, Math.round((Number(panel.querySelector('#aiKcal').value) || 0) * qty));
+            const protein = Math.max(0, Number(((Number(panel.querySelector('#aiProt').value) || 0) * qty).toFixed(1)));
+            const carbs = Math.max(0, Number(((Number(panel.querySelector('#aiCarb').value) || 0) * qty).toFixed(1)));
+            const fat = Math.max(0, Number(((Number(panel.querySelector('#aiFat').value) || 0) * qty).toFixed(1)));
+            const newFood = {
+              id: uid('ai'), name, brand: 'Deteksi Foto AI', unit, grams,
+              kcal: Math.round(kcal / qty), protein: Number((protein / qty).toFixed(1)),
+              carbs: Number((carbs / qty).toFixed(1)), fat: Number((fat / qty).toFixed(1)),
+              verified: false, barcode: ''
+            };
+            state.customFoods.unshift(newFood);
+            addFoodEntry({ mealType: selectedMeal, foodId: newFood.id, name, qty, unit, kcal, protein, carbs, fat, source: 'Foto AI (Perkiraan)' });
+            closeModal();
+          });
+        }
+
+        const findBarcodeBtn = panel.querySelector('#flFindBarcode');
+        if (findBarcodeBtn) {
+          findBarcodeBtn.addEventListener('click', async () => {
+            const code = (panel.querySelector('#flBarcodeInput').value || '').trim();
+            if (!code) { showToast('Masukkan kode barcode terlebih dahulu.'); return; }
+            const foundLocal = allFoods.find(f => f.barcode === code);
+            if (foundLocal) { selectedFood = foundLocal; qtyVal = 1; renderSheet(panel); return; }
+            barcodeLoading = true;
+            renderSheet(panel);
+            try {
+              const foundOff = await lookupBarcodeOpenFoodFacts(code);
+              barcodeLoading = false;
+              if (foundOff) {
+                selectedFood = foundOff;
+                qtyVal = 1;
+                renderSheet(panel);
+              } else {
+                renderSheet(panel);
+                showToast('Barcode tidak ditemukan di database lokal maupun Open Food Facts. Coba input manual.');
+              }
+            } catch (e) {
+              barcodeLoading = false;
+              renderSheet(panel);
+              showToast('Gagal memeriksa database barcode online. Coba input manual.');
+            }
+          });
+        }
+
+        panel.querySelectorAll('[data-demo-barcode]').forEach(b => {
+          b.addEventListener('click', () => {
+            const found = allFoods.find(f => f.barcode === b.dataset.demoBarcode);
+            if (found) { selectedFood = found; qtyVal = 1; renderSheet(panel); }
+          });
+        });
+
+        const photoInp = panel.querySelector('#flPhotoInput');
+        if (photoInp) {
+          photoInp.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            try {
+              const comp = await compressImageToJpegBase64(file);
+              photoPreview = comp.dataUrl;
+              photoBase64 = comp.base64;
+              photoMime = comp.mimeType;
+              aiResult = null;
+              aiError = '';
+              await runPhotoAnalysis();
+            } catch (err) {
+              showToast(err && err.message ? err.message : 'Gagal memuat foto.');
+            }
+          });
+        }
+
+        const fbManual = panel.querySelector('#flFallbackManual');
+        if (fbManual) fbManual.addEventListener('click', () => { subTab = 'manual'; renderSheet(panel); });
+
+        const cfSave = panel.querySelector('#cfSave');
+        if (cfSave) {
+          cfSave.addEventListener('click', () => {
+            const name = (panel.querySelector('#cfName').value || '').trim();
+            const unit = (panel.querySelector('#cfUnit').value || 'porsi').trim();
+            const kcal = Number(panel.querySelector('#cfKcal').value) || 0;
+            const protein = Number(panel.querySelector('#cfProt').value) || 0;
+            const carbs = Number(panel.querySelector('#cfCarb').value) || 0;
+            const fat = Number(panel.querySelector('#cfFat').value) || 0;
+            if (!name || kcal <= 0) { showToast('Isi nama makanan dan kalori terlebih dahulu.'); return; }
+            const newFood = { id: uid('cf'), name, brand: 'Buatan sendiri', unit, grams: 100, kcal, protein, carbs, fat, verified: false, barcode: '' };
+            state.customFoods.unshift(newFood);
+            addFoodEntry({ mealType: selectedMeal, foodId: newFood.id, name, qty: 1, unit, kcal, protein, carbs, fat, source: 'Manual' });
+            closeModal();
+          });
+        }
+      }
+
+      openModal('', renderSheet);
+    }
+
+    // ==================== MODAL: EDIT ENTRI MAKAN ====================
+    function openEditFoodLogModal(logId) {
+      const list = state.foodLogs[state.selectedDate] || [];
+      const item = list.find(x => x.id === logId);
+      if (!item) return;
+      const baseKcal = item.qty > 0 ? item.kcal / item.qty : item.kcal;
+      const baseP = item.qty > 0 ? item.protein / item.qty : item.protein;
+      const baseC = item.qty > 0 ? item.carbs / item.qty : item.carbs;
+      const baseF = item.qty > 0 ? item.fat / item.qty : item.fat;
+
+      openModal(`
+        <div class="p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">Edit catatan</h3>
+            <button id="elClose" type="button" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <p class="text-sm font-semibold text-slate-800">${escapeHtml(item.name)}</p>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs text-slate-600">Waktu makan</label>
+              <select id="elMeal" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                ${Object.keys(MEAL_LABELS).map(k => `<option value="${k}" ${item.mealType === k ? 'selected' : ''}>${MEAL_LABELS[k].label}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="text-xs text-slate-600">Jumlah (${escapeHtml(item.unit)})</label>
+              <input id="elQty" type="number" step="0.5" min="0.25" value="${item.qty}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold" />
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button id="elDelete" type="button" class="px-4 py-2.5 rounded-xl border border-rose-200 text-rose-600 text-xs font-semibold">Hapus</button>
+            <button id="elSave" type="button" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan perubahan</button>
+          </div>
+        </div>
+      `, (panel) => {
+        panel.querySelector('#elClose').addEventListener('click', closeModal);
+        panel.querySelector('#elDelete').addEventListener('click', () => { closeModal(); deleteFoodEntry(logId); });
+        panel.querySelector('#elSave').addEventListener('click', () => {
+          const nq = parseFloat(panel.querySelector('#elQty').value) || item.qty;
+          item.mealType = panel.querySelector('#elMeal').value;
+          item.qty = nq;
+          item.kcal = Math.round(baseKcal * nq);
+          item.protein = Number((baseP * nq).toFixed(1));
+          item.carbs = Number((baseC * nq).toFixed(1));
+          item.fat = Number((baseF * nq).toFixed(1));
+          saveState(); closeModal(); render();
+          showToast('Catatan makan diperbarui.');
+        });
+      });
+    }
+
+    // ==================== MODALS PENDUKUNG (AIR, AKTIVITAS, BERAT, RESEP, PROFIL, ARTIKEL) ====================
+    function openCustomWaterModal() {
+      openModal(`
+        <div class="p-5 space-y-4">
+          <h3 class="text-base font-bold text-slate-900">Tambah minum air (ml)</h3>
+          <input id="cwVal" type="number" value="300" min="50" max="2000" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          <div class="flex gap-2">
+            <button id="cwCancel" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold">Batal</button>
+            <button id="cwSave" type="button" class="flex-1 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-semibold">Catat</button>
+          </div>
+        </div>
+      `, (p) => {
+        p.querySelector('#cwCancel').addEventListener('click', closeModal);
+        p.querySelector('#cwSave').addEventListener('click', () => {
+          const ml = Number(p.querySelector('#cwVal').value) || 0;
+          if (ml > 0) { closeModal(); addWater(ml, 'Custom'); }
+        });
+      });
+    }
+
+    function openWaterSettingsModal() {
+      openModal(`
+        <div class="p-5 space-y-3">
+          <h3 class="text-base font-bold text-slate-900">Atur target & ukuran wadah (ml)</h3>
+          <div><label class="text-xs text-slate-600">Target harian (ml)</label><input id="wsTarget" type="number" value="${state.waterTargetMl}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="text-xs text-slate-600">Ukuran gelas (ml)</label><input id="wsCup" type="number" value="${state.waterCupMl}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
+            <div><label class="text-xs text-slate-600">Ukuran botol (ml)</label><input id="wsBottle" type="number" value="${state.waterBottleMl}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button id="wsCancel" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold">Batal</button>
+            <button id="wsSave" type="button" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan</button>
+          </div>
+        </div>
+      `, (p) => {
+        p.querySelector('#wsCancel').addEventListener('click', closeModal);
+        p.querySelector('#wsSave').addEventListener('click', () => {
+          state.waterTargetMl = Math.max(500, Number(p.querySelector('#wsTarget').value) || 2000);
+          state.waterCupMl = Math.max(50, Number(p.querySelector('#wsCup').value) || 250);
+          state.waterBottleMl = Math.max(100, Number(p.querySelector('#wsBottle').value) || 500);
+          saveState(); closeModal(); render();
+          showToast('Pengaturan air diperbarui.');
+        });
+      });
+    }
+
+    function openActivityModal() {
+      openModal(`
+        <div class="p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">Catat aktivitas & olahraga</h3>
+            <button id="actClose" type="button" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div>
+            <label class="text-xs text-slate-600">Jenis aktivitas</label>
+            <select id="actType" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+              ${ACTIVITY_PRESETS.map(a => `<option value="${a.id}">${a.label}</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="text-xs text-slate-600">Durasi (menit)</label><input id="actDur" type="number" value="30" min="1" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
+            <div><label class="text-xs text-slate-600">Jarak (km) / Langkah</label><input id="actExtra" type="number" step="0.1" placeholder="Opsional" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
+          </div>
+          <p class="text-[11px] text-slate-500">Energi terbakar ditampilkan sebagai <strong>perkiraan</strong> berdasarkan durasi dan jenis latihan.</p>
+          <button id="actSave" type="button" class="w-full py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan aktivitas</button>
+        </div>
+      `, (p) => {
+        p.querySelector('#actClose').addEventListener('click', closeModal);
+        p.querySelector('#actSave').addEventListener('click', () => {
+          const typeId = p.querySelector('#actType').value;
+          const preset = ACTIVITY_PRESETS.find(x => x.id === typeId) || ACTIVITY_PRESETS[0];
+          const dur = Math.max(1, Number(p.querySelector('#actDur').value) || 30);
+          const extra = Number(p.querySelector('#actExtra').value) || 0;
+          const isSteps = Boolean(preset.isSteps);
+          const steps = isSteps ? (extra || 5000) : 0;
+          const estKcal = isSteps ? Math.round(steps * 0.04) : Math.round(dur * preset.kcalPerMin);
+          const dateStr = state.selectedDate;
+          if (!state.activityLogs[dateStr]) state.activityLogs[dateStr] = [];
+          const entry = {
+            id: uid('act'), type: typeId, label: preset.label, durationMin: isSteps ? 0 : dur,
+            distanceKm: (!isSteps && extra > 0) ? extra : 0, steps, estKcal, time: nowTimeStr(), source: 'Input manual'
+          };
+          state.activityLogs[dateStr].push(entry);
+          saveState(); closeModal(); render();
+          showToast(`${preset.label} dicatat (~${estKcal} kkal perkiraan).`);
+        });
+      });
+    }
+
+    function openWeightModal() {
+      const latest = state.weightLogs[state.weightLogs.length - 1];
+      openModal(`
+        <div class="p-5 space-y-3">
+          <h3 class="text-base font-bold text-slate-900">Catat berat & pengukuran</h3>
+          <div><label class="text-xs text-slate-600">Tanggal</label><input id="wmDate" type="date" value="${getTodayStr()}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="text-xs text-slate-600">Berat badan (kg)</label><input id="wmWeight" type="number" step="0.1" value="${latest ? latest.weightKg : state.profile.weightKg}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold" /></div>
+            <div><label class="text-xs text-slate-600">Lingkar pinggang (cm)</label><input id="wmWaist" type="number" step="0.5" placeholder="Opsional" value="${latest && latest.waistCm ? latest.waistCm : ''}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button id="wmCancel" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold">Batal</button>
+            <button id="wmSave" type="button" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan</button>
+          </div>
+        </div>
+      `, (p) => {
+        p.querySelector('#wmCancel').addEventListener('click', closeModal);
+        p.querySelector('#wmSave').addEventListener('click', () => {
+          const date = p.querySelector('#wmDate').value || getTodayStr();
+          const weightKg = parseFloat(p.querySelector('#wmWeight').value);
+          const waistVal = parseFloat(p.querySelector('#wmWaist').value);
+          if (!weightKg || weightKg < 25) return;
+          const idx = state.weightLogs.findIndex(x => x.date === date);
+          const rec = { date, weightKg, waistCm: waistVal > 0 ? waistVal : null };
+          if (idx >= 0) state.weightLogs[idx] = rec;
+          else state.weightLogs.push(rec);
+          state.profile.weightKg = weightKg;
+          saveState(); closeModal(); render();
+          showToast(`Berat ${weightKg} kg tersimpan.`);
+        });
+      });
+    }
+
+    function openConfirmPlanMealModal(recipe, mealKey) {
+      openModal(`
+        <div class="p-5 space-y-4">
+          <h3 class="text-base font-bold text-slate-900">Konfirmasi porsi dimakan</h3>
+          <p class="text-xs text-slate-600">${escapeHtml(recipe.name)} (${recipe.kcal} kkal/porsi)</p>
+          <div>
+            <label class="text-xs text-slate-600">Jumlah porsi</label>
+            <input id="pmQty" type="number" step="0.5" min="0.5" value="1" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold" />
+          </div>
+          <div class="flex gap-2">
+            <button id="pmCancel" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold">Batal</button>
+            <button id="pmConfirm" type="button" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Masuk ke catatan</button>
+          </div>
+        </div>
+      `, (p) => {
+        p.querySelector('#pmCancel').addEventListener('click', closeModal);
+        p.querySelector('#pmConfirm').addEventListener('click', () => {
+          const q = parseFloat(p.querySelector('#pmQty').value) || 1;
+          addFoodEntry({
+            mealType: mealKey, foodId: recipe.id, name: recipe.name, qty: q, unit: 'porsi',
+            kcal: Math.round(recipe.kcal * q), protein: Number((recipe.protein * q).toFixed(1)),
+            carbs: Number((recipe.carbs * q).toFixed(1)), fat: Number((recipe.fat * q).toFixed(1)),
+            source: 'Meal plan'
+          });
+          closeModal();
+        });
+      });
+    }
+
+    function openRecipeDetailModal(r) {
+      openModal(`
+        <div class="p-5 overflow-y-auto space-y-4">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-semibold text-brand-700">${MEAL_LABELS[r.mealType].label} · ${r.prepMin} menit</span>
+              <h3 class="text-base font-bold text-slate-900 mt-0.5">${escapeHtml(r.name)}</h3>
+            </div>
+            <button id="rdClose" type="button" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="grid grid-cols-4 gap-2 bg-brand-50 rounded-2xl p-3 text-center text-xs">
+            <div><p class="text-slate-500">Kalori</p><strong>${r.kcal}</strong></div>
+            <div><p class="text-slate-500">Protein</p><strong>${r.protein}g</strong></div>
+            <div><p class="text-slate-500">Karbo</p><strong>${r.carbs}g</strong></div>
+            <div><p class="text-slate-500">Lemak</p><strong>${r.fat}g</strong></div>
+          </div>
+          <div>
+            <h4 class="text-xs font-bold text-slate-800 mb-1.5">Bahan (1 porsi)</h4>
+            <ul class="text-xs text-slate-600 space-y-1 list-disc pl-4">
+              ${r.ingredients.map(i => `<li>${escapeHtml(i.name)} — ${i.qty} ${escapeHtml(i.unit)}</li>`).join('')}
+            </ul>
+          </div>
+          <div>
+            <h4 class="text-xs font-bold text-slate-800 mb-1.5">Langkah memasak</h4>
+            <ol class="text-xs text-slate-600 space-y-1.5 list-decimal pl-4">
+              ${r.steps.map(s => `<li>${escapeHtml(s)}</li>`).join('')}
+            </ol>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 text-xs text-slate-600">
+            <strong>Alternatif bahan:</strong> ${escapeHtml(r.alt)}
+          </div>
+          <button id="rdUse" type="button" class="w-full py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Pasang ke Meal Plan & Daftar Belanja</button>
+        </div>
+      `, (p) => {
+        p.querySelector('#rdClose').addEventListener('click', closeModal);
+        p.querySelector('#rdUse').addEventListener('click', () => {
+          state.mealPlan.slots[r.mealType] = r.id;
+          saveState(); closeModal(); render();
+          showToast('Resep ditambahkan ke Meal Plan & Daftar Belanja.');
+        });
+      });
+    }
+
+    function openAddShoppingModal() {
+      openModal(`
+        <div class="p-5 space-y-3">
+          <h3 class="text-base font-bold text-slate-900">Tambah barang belanja</h3>
+          <input id="smName" type="text" placeholder="Nama bahan (mis. Brokoli)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="smQty" type="text" value="1" placeholder="Jumlah" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            <input id="smUnit" type="text" value="ikat" placeholder="Satuan" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button id="smCancel" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold">Batal</button>
+            <button id="smSave" type="button" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Tambah</button>
+          </div>
+        </div>
+      `, (p) => {
+        p.querySelector('#smCancel').addEventListener('click', closeModal);
+        p.querySelector('#smSave').addEventListener('click', () => {
+          const name = (p.querySelector('#smName').value || '').trim();
+          if (!name) return;
+          state.shoppingManual.push({
+            id: uid('sh'), name, qty: p.querySelector('#smQty').value || '1', unit: p.querySelector('#smUnit').value || '', cat: 'Tambahan Manual'
+          });
+          saveState(); closeModal(); render();
+        });
+      });
+    }
+
+    function openEditProfileModal() {
+      const p = state.profile;
+      openModal(`
+        <div class="p-5 overflow-y-auto space-y-3">
+          <h3 class="text-base font-bold text-slate-900">Ubah profil & target</h3>
+          <div><label class="text-xs text-slate-600">Nama panggilan</label><input id="epName" type="text" value="${escapeHtml(p.name)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="text-xs text-slate-600">Tujuan</label>
+              <select id="epGoal" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                <option value="turun" ${p.goal === 'turun' ? 'selected' : ''}>Turun berat</option>
+                <option value="jaga" ${p.goal === 'jaga' ? 'selected' : ''}>Menjaga berat</option>
+                <option value="naik" ${p.goal === 'naik' ? 'selected' : ''}>Naik berat</option>
+              </select>
+            </div>
+            <div><label class="text-xs text-slate-600">Aktivitas</label>
+              <select id="epAct" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                <option value="duduk" ${p.activity === 'duduk' ? 'selected' : ''}>Banyak duduk</option>
+                <option value="ringan" ${p.activity === 'ringan' ? 'selected' : ''}>Ringan</option>
+                <option value="sedang" ${p.activity === 'sedang' ? 'selected' : ''}>Cukup aktif</option>
+                <option value="aktif" ${p.activity === 'aktif' ? 'selected' : ''}>Sangat aktif</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="text-xs text-slate-600">Usia</label><input id="epAge" type="number" value="${p.age}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
+            <div><label class="text-xs text-slate-600">Tinggi (cm)</label><input id="epHeight" type="number" value="${p.heightCm}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
+            <div><label class="text-xs text-slate-600">Target (kg)</label><input id="epTargetW" type="number" step="0.1" value="${p.targetWeightKg}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
+          </div>
+          <div><label class="text-xs text-slate-600">Target kalori manual (kosongkan untuk estimasi otomatis)</label><input id="epCustomKcal" type="number" placeholder="Otomatis" value="${p.customKcal || ''}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
+          <div class="flex gap-2 pt-2">
+            <button id="epCancel" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold">Batal</button>
+            <button id="epSave" type="button" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan</button>
+          </div>
+        </div>
+      `, (panel) => {
+        panel.querySelector('#epCancel').addEventListener('click', closeModal);
+        panel.querySelector('#epSave').addEventListener('click', () => {
+          state.profile.name = (panel.querySelector('#epName').value || 'Kamu').trim();
+          state.profile.goal = panel.querySelector('#epGoal').value;
+          state.profile.activity = panel.querySelector('#epAct').value;
+          state.profile.age = Math.max(15, Number(panel.querySelector('#epAge').value) || 27);
+          state.profile.heightCm = Math.max(120, Number(panel.querySelector('#epHeight').value) || 170);
+          state.profile.targetWeightKg = Math.max(30, Number(panel.querySelector('#epTargetW').value) || 65);
+          const ck = Number(panel.querySelector('#epCustomKcal').value);
+          state.profile.customKcal = ck >= 1000 ? ck : null;
+          state.onboardingCompleted = true;
+          saveState(); closeModal(); render();
+          showToast('Profil & target berhasil diperbarui.');
+        });
+      });
+    }
+
+    function openAddHabitModal() {
+      openModal(`
+        <div class="p-5 space-y-3">
+          <h3 class="text-base font-bold text-slate-900">Tambah kebiasaan pribadi</h3>
+          <input id="hbTitle" type="text" placeholder="Contoh: Siapkan bekal besok" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          <div class="flex gap-2">
+            <button id="hbCancel" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold">Batal</button>
+            <button id="hbSave" type="button" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan</button>
+          </div>
+        </div>
+      `, (p) => {
+        p.querySelector('#hbCancel').addEventListener('click', closeModal);
+        p.querySelector('#hbSave').addEventListener('click', () => {
+          const t = (p.querySelector('#hbTitle').value || '').trim();
+          if (!t) return;
+          state.habits.push({ id: uid('h'), title: t, completedDates: [] });
+          saveState(); closeModal(); render();
+        });
+      });
+    }
+
+    function openArticleModal(a) {
+      const saved = state.savedArticles.includes(a.id);
+      openModal(`
+        <div class="p-5 overflow-y-auto space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-50 text-brand-700">${a.tag}</span>
+            <button id="arClose" type="button" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <h3 class="text-base font-bold text-slate-900">${escapeHtml(a.title)}</h3>
+          <p class="text-xs font-medium text-slate-700 leading-relaxed">${escapeHtml(a.summary)}</p>
+          <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(a.body)}</p>
+          <div class="p-3 rounded-xl bg-slate-50 text-[11px] text-slate-500 space-y-0.5">
+            <p><strong>Sumber referensi:</strong> ${escapeHtml(a.source)}</p>
+            <p><strong>Ditinjau:</strong> ${escapeHtml(a.reviewed)} · Konten edukasi umum, bukan diagnosis medis.</p>
+          </div>
+          <button id="arSave" type="button" class="w-full py-2.5 rounded-xl ${saved ? 'bg-brand-100 text-brand-800' : 'bg-brand-600 text-white'} text-xs font-semibold">
+            ${saved ? 'Tersimpan di daftar bacaan' : 'Simpan artikel'}
+          </button>
+        </div>
+      `, (p) => {
+        p.querySelector('#arClose').addEventListener('click', closeModal);
+        p.querySelector('#arSave').addEventListener('click', () => {
+          if (state.savedArticles.includes(a.id)) state.savedArticles = state.savedArticles.filter(x => x !== a.id);
+          else state.savedArticles.push(a.id);
+          saveState(); closeModal();
+          showToast(state.savedArticles.includes(a.id) ? 'Artikel disimpan.' : 'Artikel dihapus dari simpanan.');
+        });
+      });
+    }
+
+    // ==================== GLOBAL NAVIGATION & DATE LISTENERS ====================
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentTab = btn.dataset.nav;
+        render();
+      });
+    });
+
+    document.getElementById('btnQuickLogFab').addEventListener('click', () => {
+      const hour = new Date().getHours();
+      const meal = hour < 10 ? 'sarapan' : hour < 15 ? 'siang' : hour < 20 ? 'malam' : 'camilan';
+      openFoodLogModal(meal, 'search');
+    });
+
+    document.getElementById('btnDatePrev').addEventListener('click', () => {
+      state.selectedDate = shiftDateStr(state.selectedDate, -1);
+      saveState(); render();
+    });
+
+    document.getElementById('btnDateNext').addEventListener('click', () => {
+      state.selectedDate = shiftDateStr(state.selectedDate, 1);
+      saveState(); render();
+    });
+
+    document.getElementById('btnDateLabel').addEventListener('click', () => {
+      openModal(`
+        <div class="p-5 space-y-3">
+          <h3 class="text-base font-bold text-slate-900">Pilih tanggal catatan</h3>
+          <input id="dpInput" type="date" value="${state.selectedDate}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          <div class="flex gap-2">
+            <button id="dpToday" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold">Hari Ini</button>
+            <button id="dpApply" type="button" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Buka tanggal</button>
+          </div>
+        </div>
+      `, (p) => {
+        p.querySelector('#dpToday').addEventListener('click', () => { state.selectedDate = getTodayStr(); saveState(); closeModal(); render(); });
+        p.querySelector('#dpApply').addEventListener('click', () => {
+          const val = p.querySelector('#dpInput').value;
+          if (val) { state.selectedDate = val; saveState(); }
+          closeModal(); render();
+        });
+      });
+    });
+
+    // Initial Render
+    render();
+  })();
+  </script>
+</body>
+</html>

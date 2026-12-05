@@ -1,0 +1,6 @@
+{
+  "name": "dayfit-webapp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module"
+}

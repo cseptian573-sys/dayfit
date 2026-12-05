@@ -1,0 +1,15 @@
+{
+  "name": "Dayfit — Aplikasi Diet Harian",
+  "short_name": "Dayfit",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7faf9",
+  "theme_color": "#0f6b60",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
